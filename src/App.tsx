@@ -1767,6 +1767,8 @@ function QuestionCard({ question, index, value, onChange }: { question: Question
   );
 }
 
+/*Para mostrar las pregunats */
+
 function ResultView({
   grade,
   onBack,
