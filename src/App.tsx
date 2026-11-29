@@ -82,7 +82,7 @@ type QuestionForm = { type: QuestionType; prompt: string; image: string; options
 
 const SHIFTS: Shift[] = ['Sábado Matutino', 'Sábado Vespertino', 'Domingo Matutino', 'Domingo Vespertino'];
 const TEACHER_PIN = '1234';
-const MAX_RESULT_VIEWS = 2;
+const MAX_RESULT_VIEWS = 6;
 const STORAGE_KEYS = {
   students: 'cic_students',
   modules: 'cic_modules',
@@ -1781,13 +1781,8 @@ function ResultView({
 
   return (
     <section className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0288D1]/20 bg-[#0288D1]/5 px-4 py-3 text-xs font-bold text-[#01579B] print:hidden">
-        <span>
-          Visualización {viewsUsed} de {MAX_RESULT_VIEWS} permitidas ({remaining > 0 ? `te queda ${remaining} vista adicional desde tu panel` : 'última visualización disponible — descárgalo en PDF ahora'}).
-        </span>
-        <button type="button" onClick={onBack} className="secondary-button px-3 py-1.5 text-xs">
-          Volver a mis módulos
-        </button>
+      <div className="rounded-2xl border border-[#0288D1]/20 bg-[#0288D1]/5 px-4 py-3 text-center text-xs font-bold text-[#01579B] print:hidden">
+        Visualización {viewsUsed} de {MAX_RESULT_VIEWS} permitidas ({remaining > 0 ? `te queda ${remaining} vista adicional desde tu panel` : 'última visualización disponible — descárgalo en PDF ahora'}).
       </div>
 
       <div id="printable-result" className="space-y-6">
