@@ -23,6 +23,7 @@ import {
   UserPlus,
   Users,
   X,
+  Home as HomeIcon,
 } from 'lucide-react';
 
 type Shift = 'Sábado Matutino' | 'Sábado Vespertino' | 'Domingo Matutino' | 'Domingo Vespertino';
@@ -299,24 +300,78 @@ function Header({ session, onLogo, onMenu, onLogout }: { session: Session | null
 
 /* Atributos de cada pagina en la barra lateral */
 function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; currentView: View; onClose: () => void; onNavigate: (view: View) => void }) {
-  const items: { label: string; view: View; icon: typeof LayoutDashboard }[] = [
-    { label: 'Inicio', view: 'home', icon: LayoutDashboard },
-    { label: 'Acceso de Alumnos', view: 'student-login', icon: GraduationCap },
-    { label: 'Configuración / Docente', view: 'teacher-login', icon: Settings },
-  ];
+  const isHome = currentView === 'home';
+  const isStudent = currentView === 'student-login' || ['student-dashboard', 'exam', 'result'].includes(currentView);
+  const isTeacher = currentView === 'teacher-login' || currentView === 'teacher';
+
   return (
-    <aside className={`fixed bottom-0 left-0 top-0 z-40 w-[min(320px,86vw)] bg-slate-950 text-white shadow-2xl transition-transform duration-300 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-      <div className="flex h-[74px] items-center gap-3 border-b border-white/10 px-5">
-        <img src="/CIC_LOGO.jpg" alt="Logotipo CIC" className="h-11 w-11 rounded-none object-contain" />
-        <div><p className="text-sm font-extrabold">CIC Campus Zimapán</p><p className="text-[11px] text-slate-400">Portal académico</p></div>
-        <button aria-label="Cerrar menú" onClick={onClose} className="icon-button ml-auto text-slate-400 hover:bg-white/10 hover:text-white"><X size={19} /></button>
+    <aside className={`fixed bottom-0 left-0 top-[76px] z-40 flex w-[min(300px,84vw)] flex-col bg-[#111827] text-white shadow-2xl transition-transform duration-300 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+      {/* Encabezado del menú */}
+      <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+        <span className="text-xs font-extrabold uppercase tracking-[0.12em] text-slate-300">MENÚ PRINCIPAL</span>
+        <button aria-label="Cerrar menú" onClick={onClose} className="rounded-lg p-1 text-slate-400 transition hover:bg-white/10 hover:text-white md:hidden">
+          <X size={18} />
+        </button>
       </div>
-      <nav className="space-y-2 p-4">
-        {items.map(({ label, view, icon: Icon }) => {
-          const selected = currentView === view || (view === 'student-login' && ['student-dashboard', 'exam', 'result'].includes(currentView)) || (view === 'teacher-login' && currentView === 'teacher');
-          return <button key={view} onClick={() => onNavigate(view)} className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${selected ? 'bg-white text-slate-950' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}><Icon size={19} className={selected ? 'text-[#E65100]' : 'text-[#FBC02D]'} /><span>{label}</span></button>;
-        })}
+
+      {/* Opciones de navegación */}
+      <nav className="flex-1 space-y-6 overflow-y-auto px-4 py-5">
+        <div>
+          <button
+            onClick={() => onNavigate('home')}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-extrabold transition ${
+              isHome
+                ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25'
+                : 'text-slate-200 hover:bg-white/5 hover:text-white'
+            }`}
+          >
+            <HomeIcon size={20} className={isHome ? 'text-white' : 'text-[#EA580C]'} />
+            <span>Inicio</span>
+          </button>
+        </div>
+
+        {/* Sección Portal del Alumno */}
+        <div>
+          <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">
+            PORTAL DEL ALUMNO
+          </p>
+          <button
+            onClick={() => onNavigate('student-login')}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${
+              isStudent
+                ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25'
+                : 'text-slate-200 hover:bg-white/5 hover:text-white'
+            }`}
+          >
+            <GraduationCap size={20} className={isStudent ? 'text-white' : 'text-[#38BDF8]'} />
+            <span>Acceso de Alumnos</span>
+          </button>
+        </div>
+
+        {/* Sección Administración */}
+        <div>
+          <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">
+            ADMINISTRACIÓN
+          </p>
+          <button
+            onClick={() => onNavigate('teacher-login')}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${
+              isTeacher
+                ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25'
+                : 'text-slate-200 hover:bg-white/5 hover:text-white'
+            }`}
+          >
+            <Settings size={20} className={isTeacher ? 'text-white' : 'text-[#F59E0B]'} />
+            <span>Configuración / Docente</span>
+          </button>
+        </div>
       </nav>
+
+      {/* Pie fijo inferior */}
+      <div className="border-t border-white/10 px-6 py-4 text-center">
+        <p className="text-xs font-extrabold text-slate-300">Campus Zimapán</p>
+        <p className="mt-0.5 text-[11px] font-medium text-slate-400">Plataforma de Evaluación v3.2</p>
+      </div>
     </aside>
   );
 }
