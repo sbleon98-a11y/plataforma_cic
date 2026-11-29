@@ -93,15 +93,7 @@ type StudentForm = { fullName: string; credential: string; shift: Shift };
 type QuestionForm = { type: QuestionType; prompt: string; image: string; options: string; correctAnswer: string; keywords: string };
 
 const SHIFTS: Shift[] = ['Sábado Matutino', 'Sábado Vespertino', 'Domingo Matutino', 'Domingo Vespertino'];
-type AdminUser = {
-  id: string;
-  role: 'Maestra' | 'Director';
-  name: string;
-  username: string;
-  password: string;
-};
-
-const MAX_RESULT_VIEWS = 6;
+const MAX_RESULT_VIEWS = 2;
 const STORAGE_KEYS = {
   students: 'cic_students',
   modules: 'cic_modules',
@@ -335,6 +327,9 @@ function App() {
         }
       }
 
+      const cloudStaff = await syncStaffFromCloud();
+      setStaffUsers(cloudStaff);
+
       if (showToast) {
         showNotice('Datos actualizados desde la nube.');
       }
@@ -412,10 +407,10 @@ function App() {
     if (!activeModule || !currentStudent) return;
     const score = activeModule.questions.length
       ? Math.round(
-        (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id]), 0) /
-          activeModule.questions.length) *
-        100
-      )
+          (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id]), 0) /
+            activeModule.questions.length) *
+            100
+        )
       : 0;
     const grade: Grade = {
       id: uid('grade'),
@@ -467,34 +462,6 @@ function App() {
               onRefresh={() => refreshFromCloud(true)}
               onStart={beginExam}
               onViewResult={openResultWithLimit}
-            />
-          )}
-          {view === 'teacher-login' && (
-            <TeacherLogin
-              staffUsers={staffUsers}
-              onLogin={(admin) => {
-                setSession({ kind: 'teacher', admin });
-                setTeacherTab('students');
-                refreshFromCloud(false);
-                go('teacher');
-              }}
-            />
-          )}
-          {view === 'teacher' && session?.kind === 'teacher' && (
-            <TeacherWorkspace
-              admin={session.admin}
-              tab={teacherTab}
-              setTab={setTeacherTab}
-              students={students}
-              setStudents={setStudents}
-              modules={modules}
-              setModules={setModules}
-              grades={grades}
-              staffUsers={staffUsers}
-              setStaffUsers={setStaffUsers}
-              refreshingGrades={refreshingData}
-              onRefreshGrades={() => refreshFromCloud(true)}
-              onNotice={showNotice}
             />
           )}
           {view === 'teacher-login' && (
@@ -1223,13 +1190,13 @@ function ModulesTab({
       const updated = modules.map((module) =>
         module.id === editingId
           ? {
-            ...module,
-            name: form.name.trim(),
-            teacher: form.teacher.trim(),
-            description: form.description.trim(),
-            locked: form.locked,
-            accessCode: form.accessCode.trim().toUpperCase(),
-          }
+              ...module,
+              name: form.name.trim(),
+              teacher: form.teacher.trim(),
+              description: form.description.trim(),
+              locked: form.locked,
+              accessCode: form.accessCode.trim().toUpperCase(),
+            }
           : module
       );
       setModules(updated);
@@ -1382,10 +1349,11 @@ function ModulesTab({
                 <button
                   type="button"
                   onClick={() => toggleLock(module)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${module.locked
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+                    module.locked
                       ? 'bg-red-100 text-red-700 hover:bg-red-200'
                       : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
-                    }`}
+                  }`}
                 >
                   {module.locked ? (
                     <>
@@ -1881,8 +1849,6 @@ function QuestionCard({ question, index, value, onChange }: { question: Question
   );
 }
 
-/*Para mostrar las pregunats */
-
 function ResultView({
   grade,
   module,
@@ -1956,13 +1922,15 @@ function ResultView({
               return (
                 <div
                   key={question.id}
-                  className={`rounded-2xl border p-4 ${correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'
-                    }`}
+                  className={`rounded-2xl border p-4 ${
+                    correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'
+                  }`}
                 >
                   <div className="flex items-start gap-3">
                     <span
-                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'
-                        }`}
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${
+                        correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'
+                      }`}
                     >
                       {correct ? <Check size={14} /> : index + 1}
                     </span>
@@ -1972,8 +1940,9 @@ function ResultView({
                           {index + 1}. {question.prompt}
                         </p>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${correct ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
-                            }`}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                            correct ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
+                          }`}
                         >
                           {correct ? 'Correcta' : 'Incorrecta'}
                         </span>
