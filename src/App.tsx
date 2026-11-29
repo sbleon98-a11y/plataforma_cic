@@ -789,13 +789,26 @@ function StudentDashboard({
 
                   {latest ? (
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#4CAF50]/15 px-3.5 py-1 text-xs font-extrabold text-[#2E7D32]">
-                        <Check size={14} /> Finalizado
+                      <span className="rounded-full bg-[#4CAF50]/10 px-3 py-1 text-xs font-extrabold text-[#2E7D32]">
+                        Finalizado · {latest.score}/100
                       </span>
+                      {remainingViews > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => onViewResult(latest.id)}
+                          className="secondary-button px-3 py-1.5 text-xs"
+                        >
+                          <Eye size={14} /> Ver comprobante y respuestas ({remainingViews}/{MAX_RESULT_VIEWS} disp.)
+                        </button>
+                      ) : (
+                        <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-500">
+                          Comprobante visto (2/2)
+                        </span>
+                      )}
                       {module.questions.length > Object.keys(latest.answers || {}).length && !module.locked && (
                         <button
                           type="button"
-                          className="primary-button px-3.5 py-2 text-xs"
+                          className="primary-button px-3.5 py-1.5 text-xs"
                           disabled={startingId === module.id}
                           onClick={() => handleStartClick(module)}
                         >
@@ -1771,41 +1784,128 @@ function QuestionCard({ question, index, value, onChange }: { question: Question
 
 function ResultView({
   grade,
+  module,
+  viewsUsed,
   onBack,
 }: {
   grade: Grade;
-  module?: Module | undefined;
-  viewsUsed?: number;
+  module: Module | undefined;
+  viewsUsed: number;
   onBack: () => void;
 }) {
+  const answeredQuestions = module?.questions || [];
+  const remaining = Math.max(0, MAX_RESULT_VIEWS - viewsUsed);
+
   return (
-    <section className="mx-auto max-w-2xl space-y-6 py-6">
-      <div className="rounded-3xl bg-slate-950 p-8 text-center text-white shadow-card sm:p-12">
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#4CAF50]/20 text-[#4CAF50] ring-4 ring-[#4CAF50]/30">
-          <Check size={40} />
-        </div>
-        <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-[#FBC02D]">
-          Comprobante de entrega
-        </p>
-        <h1 className="mt-2 text-3xl font-extrabold sm:text-4xl">Examen finalizado</h1>
-        <p className="mt-3 text-sm text-slate-300">
-          Tus respuestas para <b className="text-white">{grade.moduleName}</b> han sido registradas correctamente.
-        </p>
+    <section className="mx-auto max-w-5xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0288D1]/20 bg-[#0288D1]/5 px-4 py-3 text-xs font-bold text-[#01579B] print:hidden">
+        <span>
+          Visualización {viewsUsed} de {MAX_RESULT_VIEWS} permitidas ({remaining > 0 ? `te queda ${remaining} vista adicional desde tu panel` : 'última visualización disponible — descárgalo en PDF ahora'}).
+        </span>
+        <button type="button" onClick={onBack} className="secondary-button px-3 py-1.5 text-xs">
+          Volver a mis módulos
+        </button>
+      </div>
 
-        <div className="mt-7 grid gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-left text-sm text-slate-300 sm:grid-cols-2">
-          <span>
-            <b className="text-white">Alumno:</b> {grade.studentName}
-          </span>
-          <span>
-            <b className="text-white">Matrícula:</b> {grade.credential}
-          </span>
-          <span className="sm:col-span-2">
-            <b className="text-white">Fecha y hora:</b> {new Date(grade.submittedAt).toLocaleString('es-MX')}
-          </span>
+      <div id="printable-result" className="space-y-6">
+        <div className="rounded-3xl bg-slate-950 p-7 text-white shadow-card sm:p-10">
+          <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
+            <img src="/CIC_LOGO.jpg" alt="Logotipo CIC" className="h-24 w-24 rounded-none object-contain ring-4 ring-white/10" />
+            <div className="flex-1">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#FBC02D]">Comprobante oficial · Examen finalizado</p>
+              <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">{grade.moduleName}</h1>
+              <p className="mt-2 text-sm text-slate-300">Colegio Iberoamericano en Computación · Campus Zimapán</p>
+            </div>
+            <div className="sm:text-right">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Calificación final</p>
+              <p className="text-6xl font-extrabold text-[#FBC02D]">
+                {grade.score}
+                <span className="text-2xl text-white/50">/100</span>
+              </p>
+            </div>
+          </div>
+          <div className="mt-7 grid gap-3 border-t border-white/10 pt-5 text-sm text-slate-300 sm:grid-cols-3">
+            <span><b className="text-white">Alumno:</b> {grade.studentName}</span>
+            <span><b className="text-white">Matrícula:</b> {grade.credential}</span>
+            <span><b className="text-white">Fecha:</b> {new Date(grade.submittedAt).toLocaleString('es-MX')}</span>
+          </div>
         </div>
 
-        <button type="button" onClick={onBack} className="primary-button mx-auto mt-8">
-          Volver al panel del alumno <ArrowRight size={17} />
+        <div className="panel-card">
+          <div className="mb-5 flex items-center gap-3">
+            <div className="icon-tile bg-[#0288D1]/10 text-[#01579B]">
+              <FileText size={19} />
+            </div>
+            <div>
+              <p className="eyebrow">Examen contestado</p>
+              <h2 className="section-subtitle">Desglose de respuestas</h2>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {answeredQuestions.map((question, index) => {
+              const answer = grade.answers[question.id] || 'Sin respuesta';
+              const correct = scoreQuestion(question, grade.answers[question.id]) === 1;
+              const answerLabel =
+                question.type === 'multiple' || question.type === 'matching'
+                  ? question.options[Number(answer)] || answer
+                  : answer;
+              const expectedLabel =
+                question.type === 'open'
+                  ? question.keywords.join(', ')
+                  : question.type === 'multiple' || question.type === 'matching'
+                    ? question.options[Number(question.correctAnswer)]
+                    : question.correctAnswer;
+
+              return (
+                <div
+                  key={question.id}
+                  className={`rounded-2xl border p-4 ${correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'
+                    }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'
+                        }`}
+                    >
+                      {correct ? <Check size={14} /> : index + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-bold text-slate-900">
+                          {index + 1}. {question.prompt}
+                        </p>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${correct ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
+                            }`}
+                        >
+                          {correct ? 'Correcta' : 'Incorrecta'}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm text-slate-700">
+                        <b>Tu respuesta:</b> {answerLabel}
+                      </p>
+                      {!correct && (
+                        <p className="mt-1 text-xs font-semibold text-[#E65100]">
+                          <b>Respuesta correcta:</b> {expectedLabel}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-3 print:hidden">
+        <button type="button" className="primary-button" onClick={() => window.print()}>
+          <FileText size={17} />
+          Imprimir / Descargar examen PDF
+        </button>
+        <button type="button" className="secondary-button" onClick={onBack}>
+          Volver a mis módulos
         </button>
       </div>
     </section>
