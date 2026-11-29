@@ -290,7 +290,7 @@ function Header({ session, onLogo, onMenu, onLogout }: { session: Session | null
     </header>
   );
 }
-
+/* Atributos de cada pagina en la barra lateral */
 function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; currentView: View; onClose: () => void; onNavigate: (view: View) => void }) {
   const items: { label: string; view: View; icon: typeof LayoutDashboard }[] = [
     { label: 'Inicio', view: 'home', icon: LayoutDashboard },
@@ -314,6 +314,7 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
   );
 }
 
+/* Pagina principal */
 function Home() {
   return (
     <section className="flex min-h-[calc(100vh-160px)] items-center justify-center py-10">
@@ -363,12 +364,17 @@ function StudentLogin({ students, onLogin }: { students: Student[]; onLogin: (st
   </AuthCard>;
 }
 
-function AuthCard({ icon, title, description, children, onSubmit, buttonLabel, error }: { icon: React.ReactNode; title: string; description: string; children: React.ReactNode; onSubmit: (event: FormEvent<HTMLFormElement>) => void; buttonLabel: string; error: string }) {
+function AuthCard({ icon, title, description, children, onSubmit, buttonLabel, error }:
+   { icon: React.ReactNode; title: string; description: string; children: React.ReactNode; onSubmit: (event: FormEvent<HTMLFormElement>) => void; buttonLabel: string; error: string }) {
   return <section className="mx-auto flex max-w-md justify-center py-10"><div className="w-full rounded-3xl border border-slate-200 bg-white p-6 shadow-card sm:p-8"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-950 text-[#FBC02D]">{icon}</div><h1 className="mt-5 text-center text-2xl font-extrabold text-slate-900">{title}</h1><p className="mt-2 text-center text-sm leading-relaxed text-slate-500">{description}</p><form onSubmit={onSubmit} className="mt-7"><div>{children}</div>{error && <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700">{error}</p>}<button className="primary-button mt-6 w-full" type="submit">{buttonLabel}<ArrowRight size={17} /></button></form></div></section>;
 }
 
-function StudentDashboard({ student, modules, grades, onStart }: { student: Student; modules: Module[]; grades: Grade[]; onStart: (moduleId: string) => void }) {
-  return <section className="space-y-6"><div className="rounded-3xl bg-slate-950 p-6 text-white shadow-card sm:p-8"><p className="text-xs font-bold uppercase tracking-[0.2em] text-[#FBC02D]">Portal del alumno</p><h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">Hola, {student.fullName.split(' ')[0]}</h1><div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-300"><span><b className="text-white">Usuario:</b> {student.username}</span><span><b className="text-white">Matrícula:</b> {student.credential}</span><span><b className="text-white">Turno:</b> {student.shift}</span></div></div><div><div className="mb-4 flex items-end justify-between gap-4"><div><p className="eyebrow">Módulos disponibles</p><h2 className="section-title">Elige una evaluación</h2></div><span className="rounded-full bg-[#0288D1]/10 px-3 py-1 text-xs font-bold text-[#01579B]">{modules.length} módulos</span></div>{modules.length === 0 ? <EmptyState icon={<BookOpen size={25} />} title="No hay módulos disponibles" description="Solicita al docente que publique un módulo." /> : <div className="grid gap-4 md:grid-cols-2">{modules.map((module) => { const latest = grades.find((grade) => grade.studentId === student.id && grade.moduleId === module.id); return <div key={module.id} className="flex flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:border-[#0288D1]/50"><div className="flex items-start gap-3"><div className="icon-tile bg-[#E65100]/10 text-[#E65100]"><BookOpen size={20} /></div><div className="min-w-0"><h3 className="font-extrabold text-slate-900">{module.name}</h3><p className="mt-1 text-sm text-slate-500">{module.description}</p></div></div><div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><span className="text-xs font-bold text-slate-500">{module.questions.length} preguntas · {module.teacher}</span>{latest ? <span className="rounded-full bg-[#4CAF50]/10 px-3 py-1 text-xs font-extrabold text-[#2E7D32]">Último resultado: {latest.score}/100</span> : <button className="primary-button px-4 py-2.5 text-sm" onClick={() => onStart(module.id)}>Iniciar examen <ArrowRight size={15} /></button>}</div></div>; })}</div>}</div></section>;
+function StudentDashboard({ student, modules, grades, onStart }: 
+  { student: Student; modules: Module[]; grades: Grade[]; onStart: (moduleId: string) => void }) {
+  return <section className="space-y-6"><div className="rounded-3xl bg-slate-950 p-6 text-white shadow-card sm:p-8">
+    <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#FBC02D]">Portal del alumno</p>
+    <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">Hola, {student.fullName}</h1>
+    <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-300"><span><b className="text-white">Usuario:</b> {student.username}</span><span><b className="text-white">Matrícula:</b> {student.credential}</span><span><b className="text-white">Turno:</b> {student.shift}</span></div></div><div><div className="mb-4 flex items-end justify-between gap-4"><div><p className="eyebrow">Módulos disponibles</p><h2 className="section-title">Elige una evaluación</h2></div><span className="rounded-full bg-[#0288D1]/10 px-3 py-1 text-xs font-bold text-[#01579B]">{modules.length} módulos</span></div>{modules.length === 0 ? <EmptyState icon={<BookOpen size={25} />} title="No hay módulos disponibles" description="Solicita al docente que publique un módulo." /> : <div className="grid gap-4 md:grid-cols-2">{modules.map((module) => { const latest = grades.find((grade) => grade.studentId === student.id && grade.moduleId === module.id); return <div key={module.id} className="flex flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:border-[#0288D1]/50"><div className="flex items-start gap-3"><div className="icon-tile bg-[#E65100]/10 text-[#E65100]"><BookOpen size={20} /></div><div className="min-w-0"><h3 className="font-extrabold text-slate-900">{module.name}</h3><p className="mt-1 text-sm text-slate-500">{module.description}</p></div></div><div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><span className="text-xs font-bold text-slate-500">{module.questions.length} preguntas · {module.teacher}</span>{latest ? <span className="rounded-full bg-[#4CAF50]/10 px-3 py-1 text-xs font-extrabold text-[#2E7D32]">Último resultado: {latest.score}/100</span> : <button className="primary-button px-4 py-2.5 text-sm" onClick={() => onStart(module.id)}>Iniciar examen <ArrowRight size={15} /></button>}</div></div>; })}</div>}</div></section>;
 }
 
 function TeacherWorkspace({ tab, setTab, students, setStudents, modules, setModules, grades, onNotice }: { tab: TeacherTab; setTab: (tab: TeacherTab) => void; students: Student[]; setStudents: React.Dispatch<React.SetStateAction<Student[]>>; modules: Module[]; setModules: React.Dispatch<React.SetStateAction<Module[]>>; grades: Grade[]; onNotice: (message: string) => void }) {
