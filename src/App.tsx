@@ -370,7 +370,7 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
       {/* Pie fijo inferior */}
       <div className="border-t border-white/10 px-6 py-4 text-center">
         <p className="text-xs font-extrabold text-slate-300">Campus Zimapán</p>
-        <p className="mt-0.5 text-[11px] font-medium text-slate-400">Plataforma de Evaluación v3.2</p>
+        <p className="mt-0.5 text-[11px] font-medium text-slate-400">Plataforma de Evaluación</p>
       </div>
     </aside>
   );
@@ -402,7 +402,6 @@ function Home() {
         </p>
 
         <div className="mx-auto mt-5 max-w-2xl rounded-2xl border border-[#FDE68A] bg-[#FFFBEB]/80 px-5 py-4 sm:px-8">
-          <span className="block font-serif text-2xl font-black leading-none text-[#D97706]">“</span>
           <p className="mt-1 text-sm font-bold italic leading-relaxed text-slate-800 sm:text-base">
             “No importa en la vida cuánto sabes, sino cuánto aplicas lo que sabes.”
           </p>
