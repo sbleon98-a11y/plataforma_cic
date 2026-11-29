@@ -787,47 +787,20 @@ function StudentDashboard({
                     </div>
                   </div>
 
-                  {latest ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-[#4CAF50]/10 px-3 py-1 text-xs font-extrabold text-[#2E7D32]">
-                        Finalizado · {latest.score}/100
-                      </span>
-                      {remainingViews > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => onViewResult(latest.id)}
-                          className="secondary-button px-3 py-1.5 text-xs"
-                        >
-                          <Eye size={14} /> Ver comprobante y respuestas ({remainingViews}/{MAX_RESULT_VIEWS} disp.)
-                        </button>
-                      ) : (
-                        <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-500">
-                          Comprobante visto (2/2)
-                        </span>
-                      )}
-                      {module.questions.length > Object.keys(latest.answers || {}).length && !module.locked && (
-                        <button
-                          type="button"
-                          className="primary-button px-3.5 py-1.5 text-xs"
-                          disabled={startingId === module.id}
-                          onClick={() => handleStartClick(module)}
-                        >
-                          {startingId === module.id ? 'Cargando...' : 'Responder con preguntas nuevas'} <ArrowRight size={14} />
-                        </button>
-                      )}
+                  {!latest && !module.locked && module.accessCode.trim() !== '' && (
+                    <div className="mt-4 rounded-2xl border border-[#0288D1]/20 bg-[#0288D1]/5 p-3">
+                      <label className="block text-xs font-bold text-[#01579B]" htmlFor={`code-${module.id}`}>
+                        Código de acceso del docente
+                      </label>
+                      <input
+                        id={`code-${module.id}`}
+                        className="field-input mt-1.5 text-center font-mono text-base font-extrabold tracking-widest uppercase"
+                        maxLength={8}
+                        value={codeInputs[module.id] || ''}
+                        onChange={(e) => setCodeInputs((prev) => ({ ...prev, [module.id]: e.target.value.toUpperCase() }))}
+                        placeholder="Ingresa el código"
+                      />
                     </div>
-                  ) : module.locked ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-extrabold text-slate-600">
-                      <Lock size={14} /> Esperando autorización del docente
-                    </span>
-                  ) : (
-                    <button
-                      className="primary-button px-4 py-2.5 text-sm"
-                      disabled={startingId === module.id}
-                      onClick={() => handleStartClick(module)}
-                    >
-                      {startingId === module.id ? 'Verificando...' : 'Iniciar examen'} <ArrowRight size={15} />
-                    </button>
                   )}
 
                   {startErrors[module.id] && (
@@ -844,7 +817,7 @@ function StudentDashboard({
                     {latest ? (
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-full bg-[#4CAF50]/10 px-3 py-1 text-xs font-extrabold text-[#2E7D32]">
-                          Calificación: {latest.score}/100
+                          Finalizado · {latest.score}/100
                         </span>
                         {remainingViews > 0 ? (
                           <button
@@ -852,12 +825,22 @@ function StudentDashboard({
                             onClick={() => onViewResult(latest.id)}
                             className="secondary-button px-3 py-1.5 text-xs"
                           >
-                            <Eye size={14} /> Ver respuestas ({remainingViews}/{MAX_RESULT_VIEWS} disp.)
+                            <Eye size={14} /> Ver comprobante y respuestas ({remainingViews}/{MAX_RESULT_VIEWS} disp.)
                           </button>
                         ) : (
                           <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-500">
-                            Respuestas vistas (2/2)
+                            Comprobante visto (2/2)
                           </span>
+                        )}
+                        {module.questions.length > Object.keys(latest.answers || {}).length && !module.locked && (
+                          <button
+                            type="button"
+                            className="primary-button px-3.5 py-1.5 text-xs"
+                            disabled={startingId === module.id}
+                            onClick={() => handleStartClick(module)}
+                          >
+                            {startingId === module.id ? 'Cargando...' : 'Responder con preguntas nuevas'} <ArrowRight size={14} />
+                          </button>
                         )}
                       </div>
                     ) : module.locked ? (
