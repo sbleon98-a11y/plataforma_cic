@@ -10,7 +10,6 @@ import {
   GraduationCap,
   ImagePlus,
   KeyRound,
-  LayoutDashboard,
   LogOut,
   Menu,
   Pencil,
@@ -25,6 +24,7 @@ import {
   X,
   Home as HomeIcon,
 } from 'lucide-react';
+import { supabase } from './supabaseClient';
 
 type Shift = 'Sábado Matutino' | 'Sábado Vespertino' | 'Domingo Matutino' | 'Domingo Vespertino';
 type QuestionType = 'multiple' | 'matching' | 'ordering' | 'open';
@@ -169,6 +169,63 @@ function scoreQuestion(question: Question, answer: string | undefined): number {
   return answer === question.correctAnswer ? 1 : 0;
 }
 
+function toDbStudent(s: Student) {
+  return { id: s.id, full_name: s.fullName, credential: s.credential, shift: s.shift, username: s.username, password: s.password };
+}
+
+function fromDbStudent(r: Record<string, unknown>): Student {
+  return {
+    id: String(r.id),
+    fullName: String(r.full_name ?? ''),
+    credential: String(r.credential ?? ''),
+    shift: (r.shift as Shift) || SHIFTS[0],
+    username: String(r.username ?? ''),
+    password: String(r.password ?? ''),
+  };
+}
+
+function toDbModule(m: Module) {
+  return { id: m.id, name: m.name, teacher: m.teacher, description: m.description, questions: m.questions };
+}
+
+function fromDbModule(r: Record<string, unknown>): Module {
+  return {
+    id: String(r.id),
+    name: String(r.name ?? ''),
+    teacher: String(r.teacher ?? ''),
+    description: String(r.description ?? ''),
+    questions: Array.isArray(r.questions) ? (r.questions as Question[]) : [],
+  };
+}
+
+function toDbGrade(g: Grade) {
+  return {
+    id: g.id,
+    student_id: g.studentId,
+    student_name: g.studentName,
+    credential: g.credential,
+    module_id: g.moduleId,
+    module_name: g.moduleName,
+    score: g.score,
+    answers: g.answers,
+    submitted_at: g.submittedAt,
+  };
+}
+
+function fromDbGrade(r: Record<string, unknown>): Grade {
+  return {
+    id: String(r.id),
+    studentId: String(r.student_id ?? ''),
+    studentName: String(r.student_name ?? ''),
+    credential: String(r.credential ?? ''),
+    moduleId: String(r.module_id ?? ''),
+    moduleName: String(r.module_name ?? ''),
+    score: Number(r.score ?? 0),
+    answers: (r.answers as Record<string, string>) || {},
+    submittedAt: String(r.submitted_at ?? new Date().toISOString()),
+  };
+}
+
 function App() {
   const [view, setView] = useState<View>('home');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -185,6 +242,55 @@ function App() {
   useEffect(() => localStorage.setItem(STORAGE_KEYS.students, JSON.stringify(students)), [students]);
   useEffect(() => localStorage.setItem(STORAGE_KEYS.modules, JSON.stringify(modules)), [modules]);
   useEffect(() => localStorage.setItem(STORAGE_KEYS.grades, JSON.stringify(grades)), [grades]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+
+    async function syncFromCloud() {
+      try {
+        const [stRes, modRes, grRes] = await Promise.all([
+          supabase.from('cic_students').select('*'),
+          supabase.from('cic_modules').select('*'),
+          supabase.from('cic_grades').select('*').order('submitted_at', { ascending: false }),
+        ]);
+        if (!active) return;
+
+        const localStudents = readStorage<Student[]>(STORAGE_KEYS.students, []);
+        const localModules = readStorage<Module[]>(STORAGE_KEYS.modules, defaultModules);
+        const localGrades = readStorage<Grade[]>(STORAGE_KEYS.grades, []);
+
+        if (!stRes.error && stRes.data) {
+          if (stRes.data.length > 0) {
+            setStudents(stRes.data.map(fromDbStudent));
+          } else if (localStudents.length > 0) {
+            await supabase.from('cic_students').upsert(localStudents.map(toDbStudent));
+          }
+        }
+
+        if (!modRes.error && modRes.data) {
+          if (modRes.data.length > 0) {
+            setModules(modRes.data.map(fromDbModule));
+          } else if (localModules.length > 0) {
+            await supabase.from('cic_modules').upsert(localModules.map(toDbModule));
+          }
+        }
+
+        if (!grRes.error && grRes.data) {
+          if (grRes.data.length > 0) {
+            setGrades(grRes.data.map(fromDbGrade));
+          } else if (localGrades.length > 0) {
+            await supabase.from('cic_grades').upsert(localGrades.map(toDbGrade));
+          }
+        }
+      } catch (err) {
+        console.error('Error sincronizando con Supabase:', err);
+      }
+    }
+
+    syncFromCloud();
+    return () => { active = false; };
+  }, []);
 
   const activeModule = modules.find((module) => module.id === activeModuleId);
   const activeGrade = grades.find((grade) => grade.id === activeGradeId);
@@ -216,7 +322,7 @@ function App() {
     go('exam');
   }
 
-  function finishExam() {
+  async function finishExam() {
     if (!activeModule || !currentStudent) return;
     const score = activeModule.questions.length
       ? Math.round((activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id]), 0) / activeModule.questions.length) * 100)
@@ -233,6 +339,9 @@ function App() {
       submittedAt: new Date().toISOString(),
     };
     setGrades((current) => [grade, ...current]);
+    if (supabase) {
+      await supabase.from('cic_grades').upsert(toDbGrade(grade));
+    }
     setActiveGradeId(grade.id);
     go('result');
   }
@@ -298,7 +407,6 @@ function Header({ session, onLogo, onMenu, onLogout }: { session: Session | null
   );
 }
 
-/* Atributos de cada pagina en la barra lateral */
 function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; currentView: View; onClose: () => void; onNavigate: (view: View) => void }) {
   const isHome = currentView === 'home';
   const isStudent = currentView === 'student-login' || ['student-dashboard', 'exam', 'result'].includes(currentView);
@@ -306,7 +414,6 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
 
   return (
     <aside className={`fixed bottom-0 left-0 top-[76px] z-40 flex w-[min(300px,84vw)] flex-col bg-[#111827] text-white shadow-2xl transition-transform duration-300 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-      {/* Encabezado del menú */}
       <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
         <span className="text-xs font-extrabold uppercase tracking-[0.12em] text-slate-300">MENÚ PRINCIPAL</span>
         <button aria-label="Cerrar menú" onClick={onClose} className="rounded-lg p-1 text-slate-400 transition hover:bg-white/10 hover:text-white md:hidden">
@@ -314,7 +421,6 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
         </button>
       </div>
 
-      {/* Opciones de navegación */}
       <nav className="flex-1 space-y-6 overflow-y-auto px-4 py-5">
         <div>
           <button
@@ -330,7 +436,6 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
           </button>
         </div>
 
-        {/* Sección Portal del Alumno */}
         <div>
           <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">
             PORTAL DEL ALUMNO
@@ -348,7 +453,6 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
           </button>
         </div>
 
-        {/* Sección Administración */}
         <div>
           <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">
             ADMINISTRACIÓN
@@ -367,7 +471,6 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
         </div>
       </nav>
 
-      {/* Pie fijo inferior */}
       <div className="border-t border-white/10 px-6 py-4 text-center">
         <p className="text-xs font-extrabold text-slate-300">Campus Zimapán</p>
         <p className="mt-0.5 text-[11px] font-medium text-slate-400">Plataforma de Evaluación</p>
@@ -376,7 +479,6 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
   );
 }
 
-/* Pagina principal */
 function Home() {
   return (
     <section className="flex w-full items-center justify-center">
@@ -433,13 +535,35 @@ function StudentLogin({ students, onLogin }: { students: Student[]; onLogin: (st
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [checking, setChecking] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const student = students.find((item) => item.username === username.toLowerCase() && item.password === password);
-    if (!student) { setError('Usuario o contraseña incorrectos. Solicita tus accesos al docente.'); return; }
+    const cleanUser = username.toLowerCase();
+    let student = students.find((item) => item.username === cleanUser && item.password === password);
+
+    if (!student && supabase) {
+      setChecking(true);
+      const { data } = await supabase
+        .from('cic_students')
+        .select('*')
+        .eq('username', cleanUser)
+        .eq('password', password)
+        .maybeSingle();
+      setChecking(false);
+      if (data) {
+        student = fromDbStudent(data);
+      }
+    }
+
+    if (!student) {
+      setError('Usuario o contraseña incorrectos. Solicita tus accesos al docente.');
+      return;
+    }
     onLogin(student);
   }
-  return <AuthCard icon={<KeyRound size={25} />} title="Acceso de Alumnos" description="Usa el usuario y contraseña entregados por tu docente." onSubmit={submit} buttonLabel="Ingresar al portal" error={error}>
+
+  return <AuthCard icon={<KeyRound size={25} />} title="Acceso de Alumnos" description="Usa el usuario y contraseña entregados por tu docente." onSubmit={submit} buttonLabel={checking ? 'Verificando...' : 'Ingresar al portal'} error={error}>
     <label className="field-label" htmlFor="student-user">Usuario</label>
     <input id="student-user" className="field-input uppercase" maxLength={4} value={username} onChange={(event) => setUsername(event.target.value.replace(/[^a-z]/gi, '').slice(0, 4))} placeholder="abcd" />
     <label className="field-label mt-4" htmlFor="student-password">Contraseña</label>
@@ -481,31 +605,62 @@ function StudentsTab({ students, setStudents, onNotice }: { students: Student[];
     if (!form.fullName.trim() || !form.credential.trim() || !form.shift) { onNotice('Completa nombre, credencial y turno antes de generar accesos.'); return; }
     setGenerated({ username: editingId ? students.find((student) => student.id === editingId)?.username || makeUsername(form.fullName, students) : makeUsername(form.fullName, students), password: makePassword() });
   }
-  function saveStudent(event: FormEvent<HTMLFormElement>) {
+  async function saveStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!generated) { onNotice('Primero genera los accesos del alumno.'); return; }
-    if (editingId) setStudents((current) => current.map((student) => student.id === editingId ? { ...student, ...form, username: generated.username, password: generated.password } : student));
-    else setStudents((current) => [...current, { id: uid('student'), ...form, fullName: form.fullName.trim(), credential: form.credential.trim().toUpperCase(), username: generated.username, password: generated.password }]);
+    let targetStudent: Student;
+    if (editingId) {
+      targetStudent = { id: editingId, fullName: form.fullName.trim(), credential: form.credential.trim().toUpperCase(), shift: form.shift, username: generated.username, password: generated.password };
+      setStudents((current) => current.map((student) => student.id === editingId ? targetStudent : student));
+    } else {
+      targetStudent = { id: uid('student'), fullName: form.fullName.trim(), credential: form.credential.trim().toUpperCase(), shift: form.shift, username: generated.username, password: generated.password };
+      setStudents((current) => [...current, targetStudent]);
+    }
+    if (supabase) {
+      await supabase.from('cic_students').upsert(toDbStudent(targetStudent));
+    }
     onNotice(editingId ? 'Datos del alumno actualizados.' : 'Cuenta de alumno creada correctamente.');
     setForm(emptyForm); setGenerated(null); setEditingId(null);
   }
   function editStudent(student: Student) { setEditingId(student.id); setForm({ fullName: student.fullName, credential: student.credential, shift: student.shift }); setGenerated({ username: student.username, password: student.password }); }
-  function regeneratePassword(studentId: string) { setStudents((current) => current.map((student) => student.id === studentId ? { ...student, password: makePassword() } : student)); onNotice('Contraseña regenerada correctamente.'); }
-  function deleteStudent(studentId: string) { setStudents((current) => current.filter((student) => student.id !== studentId)); onNotice('Alumno eliminado de la lista.'); }
+  async function regeneratePassword(studentId: string) {
+    const newPass = makePassword();
+    setStudents((current) => current.map((student) => student.id === studentId ? { ...student, password: newPass } : student));
+    if (supabase) {
+      await supabase.from('cic_students').update({ password: newPass }).eq('id', studentId);
+    }
+    onNotice('Contraseña regenerada correctamente.');
+  }
+  async function deleteStudent(studentId: string) {
+    setStudents((current) => current.filter((student) => student.id !== studentId));
+    if (supabase) {
+      await supabase.from('cic_students').delete().eq('id', studentId);
+    }
+    onNotice('Alumno eliminado de la lista.');
+  }
   return <div className="grid items-start gap-6 xl:grid-cols-[360px_1fr]"><div className="panel-card"><div className="mb-5 flex items-center gap-3"><div className="icon-tile bg-[#4CAF50]/10 text-[#2E7D32]"><UserPlus size={19} /></div><div><h2 className="font-extrabold">{editingId ? 'Editar alumno' : 'Crear cuenta'}</h2><p className="text-xs text-slate-500">Genera credenciales de acceso.</p></div></div><form onSubmit={saveStudent} className="space-y-4"><div><label className="field-label" htmlFor="student-name">Nombre Completo</label><input id="student-name" name="fullName" className="field-input" value={form.fullName} onChange={updateField} placeholder="Nombre y apellidos" /></div><div><label className="field-label" htmlFor="student-credential">No. de Credencial</label><input id="student-credential" name="credential" className="field-input uppercase" value={form.credential} onChange={updateField} placeholder="CIC-2026-001" /></div><div><label className="field-label" htmlFor="student-shift">Turno</label><select id="student-shift" name="shift" className="field-input" value={form.shift} onChange={updateField}>{SHIFTS.map((shift) => <option key={shift}>{shift}</option>)}</select></div><button type="button" className="secondary-button w-full" onClick={generateAccess}><KeyRound size={16} />Generar Accesos</button>{generated && <div className="rounded-2xl border border-[#0288D1]/20 bg-[#0288D1]/5 p-4"><p className="text-xs font-bold uppercase tracking-wider text-[#01579B]">Accesos generados</p><div className="mt-3 grid grid-cols-2 gap-3"><div><p className="text-[11px] text-slate-500">Usuario</p><p className="font-mono text-lg font-extrabold uppercase text-slate-900">{generated.username}</p></div><div><p className="text-[11px] text-slate-500">Contraseña</p><p className="font-mono text-lg font-extrabold text-slate-900">{generated.password}</p></div></div></div>}<button type="submit" className="primary-button w-full"><Save size={16} />{editingId ? 'Guardar cambios' : 'Crear Cuenta de Alumno'}</button>{editingId && <button type="button" className="text-button w-full" onClick={() => { setEditingId(null); setForm(emptyForm); setGenerated(null); }}>Cancelar edición</button>}</form></div><div className="panel-card overflow-hidden"><div className="mb-5 flex items-center justify-between gap-4"><div><p className="eyebrow">Roster oficial</p><h2 className="section-subtitle">Alumnos registrados</h2></div><span className="count-pill">{students.length}</span></div>{students.length === 0 ? <EmptyState icon={<Users size={25} />} title="Sin alumnos registrados" description="Crea la primera cuenta para habilitar el acceso al examen." /> : <div className="responsive-table"><table><thead><tr><th>Alumno</th><th>Credencial</th><th>Turno</th><th>Accesos</th><th>Acciones</th></tr></thead><tbody>{students.map((student) => <tr key={student.id}><td><p className="font-bold text-slate-900">{student.fullName}</p><p className="text-xs text-slate-500">{student.username}</p></td><td className="font-mono text-xs font-bold text-[#01579B]">{student.credential}</td><td><span className="soft-badge">{student.shift}</span></td><td className="font-mono text-xs">{student.password}</td><td><div className="flex gap-1.5"><button className="mini-button" title="Editar datos" onClick={() => editStudent(student)}><Pencil size={14} /></button><button className="mini-button" title="Regenerar contraseña" onClick={() => regeneratePassword(student.id)}><RefreshCw size={14} /></button><button className="mini-button danger" title="Eliminar" onClick={() => deleteStudent(student.id)}><Trash2 size={14} /></button></div></td></tr>)}</tbody></table></div>}</div></div>;
 }
 
 function ModulesTab({ modules, setModules, onNotice }: { modules: Module[]; setModules: React.Dispatch<React.SetStateAction<Module[]>>; onNotice: (message: string) => void }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({ name: '', teacher: '', description: '' });
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form.name.trim() || !form.teacher.trim() || !form.description.trim()) { onNotice('Completa todos los campos del módulo.'); return; }
     if (editingId) {
-      setModules((current) => current.map((module) => module.id === editingId ? { ...module, name: form.name.trim(), teacher: form.teacher.trim(), description: form.description.trim() } : module));
+      const updated = modules.map((module) => module.id === editingId ? { ...module, name: form.name.trim(), teacher: form.teacher.trim(), description: form.description.trim() } : module);
+      setModules(updated);
+      const target = updated.find((m) => m.id === editingId);
+      if (supabase && target) {
+        await supabase.from('cic_modules').upsert(toDbModule(target));
+      }
       onNotice('Módulo actualizado correctamente.');
     } else {
-      setModules((current) => [...current, { id: uid('module'), name: form.name.trim(), teacher: form.teacher.trim(), description: form.description.trim(), questions: [] }]);
+      const newMod: Module = { id: uid('module'), name: form.name.trim(), teacher: form.teacher.trim(), description: form.description.trim(), questions: [] };
+      setModules((current) => [...current, newMod]);
+      if (supabase) {
+        await supabase.from('cic_modules').upsert(toDbModule(newMod));
+      }
       onNotice('Módulo creado correctamente.');
     }
     setForm({ name: '', teacher: '', description: '' });
@@ -537,17 +692,32 @@ function QuestionsTab({ modules, setModules, onNotice }: { modules: Module[]; se
     reader.readAsDataURL(file);
   }
   function improveWithAI() { if (!form.prompt.trim()) { onNotice('Escribe primero el enunciado que quieres mejorar.'); return; } setForm((current) => ({ ...current, prompt: current.prompt.trim().replace(/\.$/, '') + '. Selecciona la respuesta más adecuada y aplica el concepto en un caso práctico.', options: current.type === 'multiple' && !current.options.trim() ? 'Respuesta correcta\nDistractor relacionado\nDistractor común\nDistractor incorrecto' : current.options })); onNotice('El asistente mejoró la redacción y preparó una estructura de respuestas.'); }
-  function saveQuestion(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (!selectedModule || !form.prompt.trim()) { onNotice('Selecciona un módulo y escribe la pregunta.'); return; } const question: Question = { id: editingId || uid('question'), type: form.type, prompt: form.prompt.trim(), image: form.image, options: form.options.split('\n').map((value) => value.trim()).filter(Boolean), correctAnswer: form.correctAnswer.trim(), keywords: form.keywords.split(',').map((value) => value.trim()).filter(Boolean) }; setModules((current) => current.map((module) => module.id === selectedModule.id ? { ...module, questions: editingId ? module.questions.map((item) => item.id === editingId ? question : item) : [...module.questions, question] } : module)); onNotice(editingId ? 'Pregunta actualizada.' : 'Pregunta agregada al banco.'); resetForm(); }
+  async function saveQuestion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedModule || !form.prompt.trim()) { onNotice('Selecciona un módulo y escribe la pregunta.'); return; }
+    const question: Question = { id: editingId || uid('question'), type: form.type, prompt: form.prompt.trim(), image: form.image, options: form.options.split('\n').map((value) => value.trim()).filter(Boolean), correctAnswer: form.correctAnswer.trim(), keywords: form.keywords.split(',').map((value) => value.trim()).filter(Boolean) };
+    const updatedModules = modules.map((module) => module.id === selectedModule.id ? { ...module, questions: editingId ? module.questions.map((item) => item.id === editingId ? question : item) : [...module.questions, question] } : module);
+    setModules(updatedModules);
+    const updatedMod = updatedModules.find((m) => m.id === selectedModule.id);
+    if (supabase && updatedMod) {
+      await supabase.from('cic_modules').upsert(toDbModule(updatedMod));
+    }
+    onNotice(editingId ? 'Pregunta actualizada.' : 'Pregunta agregada al banco.');
+    resetForm();
+  }
   function editQuestion(question: Question) { setEditingId(question.id); setForm({ type: question.type, prompt: question.prompt, image: question.image || '', options: question.options.join('\n'), correctAnswer: question.correctAnswer, keywords: question.keywords.join(', ') }); }
-  function deleteQuestion(questionId: string) { if (!selectedModule) return; setModules((current) => current.map((module) => module.id === selectedModule.id ? { ...module, questions: module.questions.filter((question) => question.id !== questionId) } : module)); onNotice('Pregunta eliminada del banco.'); }
+  async function deleteQuestion(questionId: string) {
+    if (!selectedModule) return;
+    const updatedModules = modules.map((module) => module.id === selectedModule.id ? { ...module, questions: module.questions.filter((question) => question.id !== questionId) } : module);
+    setModules(updatedModules);
+    const updatedMod = updatedModules.find((m) => m.id === selectedModule.id);
+    if (supabase && updatedMod) {
+      await supabase.from('cic_modules').upsert(toDbModule(updatedMod));
+    }
+    onNotice('Pregunta eliminada del banco.');
+  }
   return <div className="space-y-6"><div className="panel-card flex flex-col gap-4 sm:flex-row sm:items-end"><div className="flex-1"><label className="field-label" htmlFor="question-module">Módulo del examen</label><select id="question-module" className="field-input" value={selectedId} onChange={(event) => { setSelectedId(event.target.value); resetForm(); }}><option value="">Selecciona un módulo</option>{modules.map((module) => <option key={module.id} value={module.id}>{module.name}</option>)}</select></div><div className="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-500"><BrainCircuit size={17} className="mr-2 inline text-[#E65100]" />Editor asistido</div></div>{selectedModule && <div className="grid items-start gap-6 xl:grid-cols-[1fr_380px]"><div className="panel-card"><div className="mb-5 flex items-center justify-between gap-3"><div><p className="eyebrow">{selectedModule.name}</p><h2 className="section-subtitle">Preguntas del examen</h2></div><span className="count-pill">{selectedModule.questions.length}</span></div>{selectedModule.questions.length === 0 ? <EmptyState icon={<CircleHelp size={25} />} title="Banco vacío" description="Agrega la primera pregunta con el editor." /> : <div className="space-y-3">{selectedModule.questions.map((question, index) => <div key={question.id} className="rounded-2xl border border-slate-200 p-4"><div className="flex items-start gap-3"><span className="number-dot">{index + 1}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="soft-badge">{questionTypeLabel(question.type)}</span></div><p className="mt-2 font-bold text-slate-900">{question.prompt}</p>{question.image && <img src={question.image} alt="Imagen adjunta" className="mt-3 max-h-28 w-full rounded-xl border border-slate-200 object-contain" />}<p className="mt-1 text-xs text-slate-500">{question.type === 'open' ? `${question.keywords.length} palabras clave` : `${question.options.length} opciones`}</p></div><div className="flex gap-1.5"><button className="mini-button" onClick={() => editQuestion(question)}><Pencil size={14} /></button><button className="mini-button danger" onClick={() => deleteQuestion(question.id)}><Trash2 size={14} /></button></div></div></div>)}</div>}</div><div className="panel-card"><div className="mb-5 flex items-center justify-between gap-3"><div><p className="eyebrow">Editor</p><h2 className="section-subtitle">{editingId ? 'Editar pregunta' : 'Nueva pregunta'}</h2></div><button type="button" className="ai-button" onClick={improveWithAI}><BrainCircuit size={15} />Mejorar con IA</button></div><form onSubmit={saveQuestion} className="space-y-4"><div><label className="field-label" htmlFor="question-type">Tipo de pregunta</label><select id="question-type" className="field-input" value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value as QuestionType })}><option value="multiple">Opción múltiple</option><option value="matching">Relación de columnas</option><option value="ordering">Ordenamiento</option><option value="open">Pregunta abierta</option></select></div><div><label className="field-label" htmlFor="question-prompt">Enunciado</label><textarea id="question-prompt" className="field-input min-h-28 resize-y" value={form.prompt} onChange={(event) => setForm({ ...form, prompt: event.target.value })} placeholder="Escribe la pregunta del examen" /></div><div><label className="field-label flex items-center gap-2" htmlFor="question-image"><ImagePlus size={15} className="text-[#0288D1]" />Agregar imagen</label><div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-3"><input id="question-image" type="file" accept="image/*" onChange={handleImageUpload} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#0288D1] file:px-3 file:py-2 file:font-bold file:text-white hover:file:bg-[#01579B]" /><p className="mt-2 text-xs text-slate-500">JPG, PNG o WEBP · máximo 2 MB</p>{form.image && <div className="relative mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white"><img src={form.image} alt="Vista previa de la pregunta" className="max-h-48 w-full object-contain" /><button type="button" aria-label="Eliminar imagen" className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950/80 text-white hover:bg-red-600" onClick={() => setForm((current) => ({ ...current, image: '' }))}><X size={15} /></button></div>}</div></div>{form.type !== 'open' && <div><label className="field-label" htmlFor="question-options">Opciones o pasos <span className="font-normal text-slate-400">(una por línea)</span></label><textarea id="question-options" className="field-input min-h-32 resize-y" value={form.options} onChange={(event) => setForm({ ...form, options: event.target.value })} placeholder="Opción 1\nOpción 2\nOpción 3" /></div>}<div><label className="field-label" htmlFor="question-correct">Respuesta correcta</label><input id="question-correct" className="field-input" value={form.correctAnswer} onChange={(event) => setForm({ ...form, correctAnswer: event.target.value })} placeholder={form.type === 'multiple' || form.type === 'matching' ? 'Índice: 0, 1, 2…' : 'Ej. 1,2,3,4'} /></div>{form.type === 'open' && <div><label className="field-label" htmlFor="question-keywords">Palabras clave <span className="font-normal text-slate-400">(separadas por coma)</span></label><input id="question-keywords" className="field-input" value={form.keywords} onChange={(event) => setForm({ ...form, keywords: event.target.value })} placeholder="destornillador, brocha, antivirus" /></div>}<div className="flex gap-2"><button type="submit" className="primary-button flex-1"><Save size={16} />{editingId ? 'Guardar pregunta' : 'Agregar pregunta'}</button>{editingId && <button type="button" className="secondary-button px-4" onClick={resetForm}><X size={16} /></button>}</div></form></div></div>}</div>;
 }
-/*
-function GradesTab({ modules, grades }: { modules: Module[]; grades: Grade[] }) {
-  const [filter, setFilter] = useState('all');
-  const filtered = filter === 'all' ? grades : grades.filter((grade) => grade.moduleId === filter);
-  return <div className="panel-card"><div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="eyebrow">Seguimiento académico</p><h2 className="section-subtitle">Resultados de exámenes</h2></div><div className="w-full sm:max-w-xs"><label className="field-label" htmlFor="grade-filter">Filtrar por módulo</label><select id="grade-filter" className="field-input" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">Todos los módulos</option>{modules.map((module) => <option key={module.id} value={module.id}>{module.name}</option>)}</select></div></div>{filtered.length === 0 ? <EmptyState icon={<ClipboardCheck size={25} />} title="Sin calificaciones" description="Los resultados aparecerán cuando un alumno finalice un examen." /> : <div className="responsive-table"><table><thead><tr><th>Alumno</th><th>Módulo</th><th>Calificación</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>{filtered.map((grade) => <tr key={grade.id}><td><p className="font-bold text-slate-900">{grade.studentName}</p><p className="font-mono text-xs text-slate-500">{grade.credential}</p></td><td className="max-w-xs text-sm">{grade.moduleName}</td><td><span className={`text-lg font-extrabold ${grade.score >= 60 ? 'text-[#2E7D32]' : 'text-[#E65100]'}`}>{grade.score}<span className="text-xs text-slate-400">/100</span></span></td><td className="whitespace-nowrap text-xs text-slate-500">{new Date(grade.submittedAt).toLocaleDateString('es-MX')}</td><td><span className={`soft-badge ${grade.score >= 60 ? 'success' : 'warning'}`}>{grade.score >= 60 ? 'Aprobado' : 'Reforzar'}</span></td></tr>)}</tbody></table></div>}</div>;
-}*/
 
 function GradesTab({ modules, grades, students }: { modules: Module[]; grades: Grade[]; students: Student[] }) {
   const [moduleFilter, setModuleFilter] = useState('all');
