@@ -242,7 +242,7 @@ function App() {
       <Sidebar open={sidebarOpen} currentView={view} onClose={() => setSidebarOpen(false)} onNavigate={go} />
       {sidebarOpen && <button aria-label="Cerrar menú" className="fixed inset-0 z-30 bg-slate-950/40 md:bg-slate-950/20" onClick={() => setSidebarOpen(false)} />}
 
-      <main className="min-h-[calc(100vh-74px)] px-4 pb-14 pt-24 sm:px-6 lg:px-8">
+      <main className={`px-4 sm:px-6 lg:px-8 ${view === 'home' ? 'flex h-screen items-center justify-center overflow-hidden pt-[76px]' : 'min-h-[calc(100vh-76px)] pb-14 pt-24'}`}>
         <div className="mx-auto w-full max-w-7xl">
           {notice && <Notice message={notice} />}
           {view === 'home' && <Home />}
@@ -324,30 +324,31 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
 /* Pagina principal */
 function Home() {
   return (
-    <section className="flex min-h-[calc(100vh-160px)] items-center justify-center py-8">
-      <div className="w-full max-w-4xl rounded-3xl border border-slate-200/80 bg-white px-6 py-12 text-center shadow-card sm:px-12 sm:py-16">
+    <section className="flex w-full items-center justify-center">
+      <div className="w-full max-w-3xl rounded-3xl border border-slate-200/80 bg-white px-6 py-7 text-center shadow-card sm:px-10 sm:py-9">
         <img
           src="/CIC_LOGO.jpg"
           alt="Logotipo oficial del Colegio Iberoamericano en Computación"
-          className="mx-auto h-48 w-48 rounded-none object-contain shadow-2xl ring-8 ring-white sm:h-56 sm:w-56"
+          className="mx-auto h-36 w-36 rounded-none object-contain shadow-xl ring-4 ring-white sm:h-40 sm:w-40"
         />
 
-        <div className="mt-8">
-          <span className="inline-block rounded-full bg-[#FEF3C7] px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#92400E]">
+        <div className="mt-5">
+          <span className="inline-block rounded-full bg-[#FEF3C7] px-4 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#92400E]">
             PORTAL OFICIAL DE EVALUACIONES
           </span>
         </div>
 
-        <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
+        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
           Colegio Iberoamericano en Computación
         </h1>
 
-        <p className="mt-2.5 text-base font-bold text-[#0288D1] sm:text-lg">
+        <p className="mt-1.5 text-sm font-bold text-[#0288D1] sm:text-base">
           Campus Zimapán — Sistema de Evaluación Práctica y Teórica
         </p>
 
-        <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-[#FDE68A] bg-[#FFFBEB]/80 px-6 py-6 sm:px-10">
-          <p className="mt-1 text-base font-bold italic leading-relaxed text-slate-800 sm:text-lg">
+        <div className="mx-auto mt-5 max-w-2xl rounded-2xl border border-[#FDE68A] bg-[#FFFBEB]/80 px-5 py-4 sm:px-8">
+          <span className="block font-serif text-2xl font-black leading-none text-[#D97706]">“</span>
+          <p className="mt-1 text-sm font-bold italic leading-relaxed text-slate-800 sm:text-base">
             “No importa en la vida cuánto sabes, sino cuánto aplicas lo que sabes.”
           </p>
         </div>
