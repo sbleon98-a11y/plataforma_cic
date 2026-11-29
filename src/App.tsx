@@ -75,13 +75,36 @@ type Grade = {
   submittedAt: string;
 };
 
-type Session = { kind: 'student'; studentId: string } | { kind: 'teacher' };
+type Session = { kind: 'student'; studentId: string } | { kind: 'teacher'; admin: AdminUser };
 
 type StudentForm = { fullName: string; credential: string; shift: Shift };
 type QuestionForm = { type: QuestionType; prompt: string; image: string; options: string; correctAnswer: string; keywords: string };
 
 const SHIFTS: Shift[] = ['Sábado Matutino', 'Sábado Vespertino', 'Domingo Matutino', 'Domingo Vespertino'];
-const TEACHER_PIN = '1234';
+type AdminUser = {
+  id: string;
+  role: 'Maestra' | 'Director';
+  name: string;
+  username: string;
+  password: string;
+};
+
+const ADMIN_USERS: AdminUser[] = [
+  {
+    id: 'admin-maestra',
+    role: 'Maestra',
+    name: 'Prof. Ing. Berenice De León Sánchez',
+    username: 'maestra',
+    password: '2026',
+  },
+  {
+    id: 'admin-director',
+    role: 'Director',
+    name: 'Dirección Académica CIC',
+    username: 'director',
+    password: '1234',
+  },
+];
 const MAX_RESULT_VIEWS = 6;
 const STORAGE_KEYS = {
   students: 'cic_students',
@@ -449,8 +472,8 @@ function App() {
           )}
           {view === 'teacher-login' && (
             <TeacherLogin
-              onLogin={() => {
-                setSession({ kind: 'teacher' });
+              onLogin={(admin) => {
+                setSession({ kind: 'teacher', admin });
                 setTeacherTab('students');
                 refreshFromCloud(false);
                 go('teacher');
@@ -459,6 +482,7 @@ function App() {
           )}
           {view === 'teacher' && session?.kind === 'teacher' && (
             <TeacherWorkspace
+              admin={session.admin}
               tab={teacherTab}
               setTab={setTeacherTab}
               students={students}
@@ -503,9 +527,16 @@ function Header({ session, onLogo, onMenu, onLogout }: { session: Session | null
           </div>
         </button>
         {session && (
-          <button onClick={onLogout} className="ml-auto inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-[#E65100] hover:text-[#E65100] sm:px-4 sm:text-sm">
-            <LogOut size={16} /> <span>Cerrar Sesión</span>
-          </button>
+          <div className="ml-auto flex items-center gap-2.5">
+            {session.kind === 'teacher' && (
+              <span className="hidden rounded-full bg-slate-900 px-3 py-1 text-xs font-extrabold text-[#FBC02D] sm:inline-block">
+                {session.admin.role}: {session.admin.name}
+              </span>
+            )}
+            <button onClick={onLogout} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-[#E65100] hover:text-[#E65100] sm:px-4 sm:text-sm">
+              <LogOut size={16} /> <span>Cerrar Sesión</span>
+            </button>
+          </div>
         )}
       </div>
     </header>
@@ -610,18 +641,57 @@ function Notice({ message }: { message: string }) {
   );
 }
 
-function TeacherLogin({ onLogin }: { onLogin: () => void }) {
-  const [pin, setPin] = useState('');
+function TeacherLogin({ onLogin }: { onLogin: (admin: AdminUser) => void }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pin === TEACHER_PIN) onLogin();
-    else setError('El PIN no es correcto.');
+    const cleanUser = username.trim().toLowerCase();
+    const cleanPass = password.trim();
+    const found = ADMIN_USERS.find(
+      (user) => user.username.toLowerCase() === cleanUser && user.password === cleanPass
+    );
+    if (found) {
+      onLogin(found);
+    } else {
+      setError('Usuario o contraseña administrativos incorrectos.');
+    }
   }
+
   return (
-    <AuthCard icon={<ShieldCheck size={25} />} title="Configuración / Docente" description="Ingresa el PIN institucional para continuar." onSubmit={submit} buttonLabel="Acceder a Gestión Académica" error={error}>
-      <label className="field-label" htmlFor="teacher-pin">PIN de acceso</label>
-      <input id="teacher-pin" className="field-input text-center text-2xl tracking-[0.45em]" inputMode="numeric" maxLength={4} type="password" value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, ''))} placeholder="••••" />
+    <AuthCard
+      icon={<ShieldCheck size={25} />}
+      title="Configuración / Docente y Dirección"
+      description="Ingresa tu usuario y contraseña institucional para administrar la plataforma."
+      onSubmit={submit}
+      buttonLabel="Acceder a Gestión Académica"
+      error={error}
+    >
+      <label className="field-label" htmlFor="admin-user">
+        Usuario
+      </label>
+      <input
+        id="admin-user"
+        className="field-input"
+        autoComplete="username"
+        value={username}
+        onChange={(event) => setUsername(event.target.value)}
+        placeholder="maestra o director"
+      />
+      <label className="field-label mt-4" htmlFor="admin-password">
+        Contraseña
+      </label>
+      <input
+        id="admin-password"
+        className="field-input"
+        type="password"
+        autoComplete="current-password"
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        placeholder="••••••••"
+      />
     </AuthCard>
   );
 }
@@ -868,6 +938,7 @@ function StudentDashboard({
 }
 
 function TeacherWorkspace({
+  admin,
   tab,
   setTab,
   students,
@@ -879,6 +950,7 @@ function TeacherWorkspace({
   onRefreshGrades,
   onNotice,
 }: {
+  admin: AdminUser;
   tab: TeacherTab;
   setTab: (tab: TeacherTab) => void;
   students: Student[];
@@ -898,7 +970,8 @@ function TeacherWorkspace({
   ];
   return (
     <section className="space-y-6">
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1">
+        <p className="eyebrow">Panel de {admin.role} · {admin.name}</p>
         <h1 className="section-title text-3xl sm:text-4xl">Gestión Académica</h1>
       </div>
       <div className="tab-strip">
