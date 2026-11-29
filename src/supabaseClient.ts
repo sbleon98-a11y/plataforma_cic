@@ -1,7 +1,11 @@
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabaseUrl =
+  import.meta.env.VITE_SUPABASE_URL || 'https://raropdruophvndptgwyf.supabase.co';
+const supabaseAnonKey =
+  import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_oAsZO2jKNigob-owDL18vQ_4qrDHuC4';
 
-export const supabase = (window as any).supabase?.createClient(
-  supabaseUrl,
-  supabaseAnonKey
-);
+const sdk = (window as any).supabase;
+
+export const supabase =
+  sdk && typeof sdk.createClient === 'function' && supabaseUrl && supabaseAnonKey
+    ? sdk.createClient(supabaseUrl, supabaseAnonKey)
+    : null;
