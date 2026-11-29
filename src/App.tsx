@@ -390,10 +390,10 @@ function App() {
     if (!activeModule || !currentStudent) return;
     const score = activeModule.questions.length
       ? Math.round(
-          (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id]), 0) /
-            activeModule.questions.length) *
-            100
-        )
+        (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id]), 0) /
+          activeModule.questions.length) *
+        100
+      )
       : 0;
     const grade: Grade = {
       id: uid('grade'),
@@ -530,9 +530,8 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
         <div>
           <button
             onClick={() => onNavigate('home')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-extrabold transition ${
-              isHome ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-            }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-extrabold transition ${isHome ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+              }`}
           >
             <HomeIcon size={20} className={isHome ? 'text-white' : 'text-[#EA580C]'} />
             <span>Inicio</span>
@@ -543,9 +542,8 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
           <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">PORTAL DEL ALUMNO</p>
           <button
             onClick={() => onNavigate('student-login')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${
-              isStudent ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-            }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${isStudent ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+              }`}
           >
             <GraduationCap size={20} className={isStudent ? 'text-white' : 'text-[#38BDF8]'} />
             <span>Acceso de Alumnos</span>
@@ -556,9 +554,8 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
           <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">ADMINISTRACIÓN</p>
           <button
             onClick={() => onNavigate('teacher-login')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${
-              isTeacher ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-            }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${isTeacher ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+              }`}
           >
             <Settings size={20} className={isTeacher ? 'text-white' : 'text-[#F59E0B]'} />
             <span>Configuración / Docente</span>
@@ -790,20 +787,34 @@ function StudentDashboard({
                     </div>
                   </div>
 
-                  {!latest && !module.locked && module.accessCode.trim() !== '' && (
-                    <div className="mt-4 rounded-2xl border border-[#0288D1]/20 bg-[#0288D1]/5 p-3">
-                      <label className="block text-xs font-bold text-[#01579B]" htmlFor={`code-${module.id}`}>
-                        Código de acceso del docente
-                      </label>
-                      <input
-                        id={`code-${module.id}`}
-                        className="field-input mt-1.5 text-center font-mono text-base font-extrabold tracking-widest uppercase"
-                        maxLength={8}
-                        value={codeInputs[module.id] || ''}
-                        onChange={(e) => setCodeInputs((prev) => ({ ...prev, [module.id]: e.target.value.toUpperCase() }))}
-                        placeholder="Ingresa el código"
-                      />
+                  {latest ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#4CAF50]/15 px-3.5 py-1 text-xs font-extrabold text-[#2E7D32]">
+                        <Check size={14} /> Finalizado
+                      </span>
+                      {module.questions.length > Object.keys(latest.answers || {}).length && !module.locked && (
+                        <button
+                          type="button"
+                          className="primary-button px-3.5 py-2 text-xs"
+                          disabled={startingId === module.id}
+                          onClick={() => handleStartClick(module)}
+                        >
+                          {startingId === module.id ? 'Cargando...' : 'Responder con preguntas nuevas'} <ArrowRight size={14} />
+                        </button>
+                      )}
                     </div>
+                  ) : module.locked ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-extrabold text-slate-600">
+                      <Lock size={14} /> Esperando autorización del docente
+                    </span>
+                  ) : (
+                    <button
+                      className="primary-button px-4 py-2.5 text-sm"
+                      disabled={startingId === module.id}
+                      onClick={() => handleStartClick(module)}
+                    >
+                      {startingId === module.id ? 'Verificando...' : 'Iniciar examen'} <ArrowRight size={15} />
+                    </button>
                   )}
 
                   {startErrors[module.id] && (
@@ -1109,13 +1120,13 @@ function ModulesTab({ modules, setModules, onNotice }: { modules: Module[]; setM
       const updated = modules.map((module) =>
         module.id === editingId
           ? {
-              ...module,
-              name: form.name.trim(),
-              teacher: form.teacher.trim(),
-              description: form.description.trim(),
-              locked: form.locked,
-              accessCode: form.accessCode.trim().toUpperCase(),
-            }
+            ...module,
+            name: form.name.trim(),
+            teacher: form.teacher.trim(),
+            description: form.description.trim(),
+            locked: form.locked,
+            accessCode: form.accessCode.trim().toUpperCase(),
+          }
           : module
       );
       setModules(updated);
@@ -1262,11 +1273,10 @@ function ModulesTab({ modules, setModules, onNotice }: { modules: Module[]; setM
               <button
                 type="button"
                 onClick={() => toggleLock(module)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
-                  module.locked
-                    ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                    : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
-                }`}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${module.locked
+                  ? 'bg-red-100 text-red-700 hover:bg-red-200'
+                  : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
+                  }`}
               >
                 {module.locked ? (
                   <>
@@ -1695,7 +1705,11 @@ function QuestionCard({ question, index, value, onChange }: { question: Question
           <h2 className="mt-2 text-base font-extrabold text-slate-900 sm:text-lg">{question.prompt}</h2>
         </div>
       </div>
-      {question.image && <img src={question.image} alt="Imagen de apoyo" className="mb-4 max-h-72 w-full rounded-2xl border border-slate-200 object-contain" />}
+
+      {question.image && (
+        <img src={question.image} alt="Imagen de apoyo" className="mb-4 max-h-72 w-full rounded-2xl border border-slate-200 object-contain" />
+      )}
+
       {question.type === 'multiple' || question.type === 'matching' ? (
         <div className="grid gap-2 sm:grid-cols-2">
           {question.options.map((option, optionIndex) => (
@@ -1707,12 +1721,47 @@ function QuestionCard({ question, index, value, onChange }: { question: Question
           ))}
         </div>
       ) : question.type === 'ordering' ? (
-        <div>
-          <p className="mb-2 text-xs font-semibold text-slate-500">Escribe los números en el orden correcto, separados por comas.</p>
-          <input className="field-input" value={value} onChange={(event) => onChange(event.target.value)} placeholder="Ej. 1,2,3,4" />
+        <div className="space-y-4">
+          {question.options.length > 0 && (
+            <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                Elementos a ordenar:
+              </p>
+              <ol className="space-y-2">
+                {question.options.map((option, optionIndex) => (
+                  <li
+                    key={`${question.id}-opt-${optionIndex}`}
+                    className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm"
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0288D1]/10 font-mono text-xs font-extrabold text-[#01579B]">
+                      {optionIndex + 1}
+                    </span>
+                    <span>{option}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div>
+            <label className="field-label" htmlFor={`order-${question.id}`}>
+              Escribe los números en el orden correcto, separados por comas:
+            </label>
+            <input
+              id={`order-${question.id}`}
+              className="field-input font-mono"
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+              placeholder="Ej. 1,2,3,4"
+            />
+          </div>
         </div>
       ) : (
-        <textarea className="field-input min-h-28 resize-y" value={value} onChange={(event) => onChange(event.target.value)} placeholder="Escribe tu respuesta" />
+        <textarea
+          className="field-input min-h-28 resize-y"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder="Escribe tu respuesta"
+        />
       )}
     </article>
   );
@@ -1720,97 +1769,43 @@ function QuestionCard({ question, index, value, onChange }: { question: Question
 
 function ResultView({
   grade,
-  module,
-  viewsUsed,
   onBack,
 }: {
   grade: Grade;
-  module: Module | undefined;
-  viewsUsed: number;
+  module?: Module | undefined;
+  viewsUsed?: number;
   onBack: () => void;
 }) {
-  const answeredQuestions = module?.questions || [];
-  const remaining = Math.max(0, MAX_RESULT_VIEWS - viewsUsed);
-
   return (
-    <section className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0288D1]/20 bg-[#0288D1]/5 px-4 py-3 text-xs font-bold text-[#01579B] print:hidden">
-        <span>
-          Visualización {viewsUsed} de {MAX_RESULT_VIEWS} permitidas ({remaining > 0 ? `te queda ${remaining} vista adicional desde tu panel` : 'última visualización disponible'}).
-        </span>
-        <button type="button" onClick={onBack} className="secondary-button px-3 py-1.5 text-xs">
-          Volver a mis módulos
+    <section className="mx-auto max-w-2xl space-y-6 py-6">
+      <div className="rounded-3xl bg-slate-950 p-8 text-center text-white shadow-card sm:p-12">
+        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#4CAF50]/20 text-[#4CAF50] ring-4 ring-[#4CAF50]/30">
+          <Check size={40} />
+        </div>
+        <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-[#FBC02D]">
+          Comprobante de entrega
+        </p>
+        <h1 className="mt-2 text-3xl font-extrabold sm:text-4xl">Examen finalizado</h1>
+        <p className="mt-3 text-sm text-slate-300">
+          Tus respuestas para <b className="text-white">{grade.moduleName}</b> han sido registradas correctamente.
+        </p>
+
+        <div className="mt-7 grid gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-left text-sm text-slate-300 sm:grid-cols-2">
+          <span>
+            <b className="text-white">Alumno:</b> {grade.studentName}
+          </span>
+          <span>
+            <b className="text-white">Matrícula:</b> {grade.credential}
+          </span>
+          <span className="sm:col-span-2">
+            <b className="text-white">Fecha y hora:</b> {new Date(grade.submittedAt).toLocaleString('es-MX')}
+          </span>
+        </div>
+
+        <button type="button" onClick={onBack} className="primary-button mx-auto mt-8">
+          Volver al panel del alumno <ArrowRight size={17} />
         </button>
       </div>
-
-      <div id="printable-result" className="space-y-6">
-        <div className="rounded-3xl bg-slate-950 p-7 text-white shadow-card sm:p-10">
-          <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
-            <img src="/CIC_LOGO.jpg" alt="Logotipo CIC" className="h-24 w-24 rounded-none object-contain ring-4 ring-white/10" />
-            <div className="flex-1">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#FBC02D]">Comprobante oficial</p>
-              <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">{grade.moduleName}</h1>
-              <p className="mt-2 text-sm text-slate-300">Colegio Iberoamericano en Computación · Campus Zimapán</p>
-            </div>
-            <div className="sm:text-right">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Calificación final</p>
-              <p className="text-6xl font-extrabold text-[#FBC02D]">
-                {grade.score}
-                <span className="text-2xl text-white/50">/100</span>
-              </p>
-            </div>
-          </div>
-          <div className="mt-7 grid gap-3 border-t border-white/10 pt-5 text-sm text-slate-300 sm:grid-cols-3">
-            <span><b className="text-white">Alumno:</b> {grade.studentName}</span>
-            <span><b className="text-white">Matrícula:</b> {grade.credential}</span>
-            <span><b className="text-white">Fecha:</b> {new Date(grade.submittedAt).toLocaleString('es-MX')}</span>
-          </div>
-        </div>
-        <div className="panel-card">
-          <div className="mb-5 flex items-center gap-3">
-            <div className="icon-tile bg-[#0288D1]/10 text-[#01579B]">
-              <FileText size={19} />
-            </div>
-            <div>
-              <p className="eyebrow">Examen contestado</p>
-              <h2 className="section-subtitle">Desglose de respuestas</h2>
-            </div>
-          </div>
-          <div className="space-y-3">
-            {answeredQuestions.map((question, index) => {
-              const answer = grade.answers[question.id] || 'Sin respuesta';
-              const correct = scoreQuestion(question, grade.answers[question.id]) === 1;
-              const answerLabel = question.type === 'multiple' || question.type === 'matching' ? question.options[Number(answer)] || answer : answer;
-              return (
-                <div key={question.id} className={`rounded-2xl border p-4 ${correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'}`}>
-                  <div className="flex items-start gap-3">
-                    <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'}`}>
-                      {correct ? <Check size={14} /> : index + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-900">
-                        {index + 1}. {question.prompt}
-                      </p>
-                      <p className="mt-2 text-sm text-slate-600">
-                        <b>Respuesta seleccionada:</b> {answerLabel}
-                      </p>
-                      {!correct && (
-                        <p className="mt-1 text-xs font-semibold text-[#E65100]">
-                          Respuesta esperada: {question.type === 'open' ? question.keywords.join(', ') : question.type === 'multiple' || question.type === 'matching' ? question.options[Number(question.correctAnswer)] : question.correctAnswer}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-      <button className="primary-button mx-auto print:hidden" onClick={() => window.print()}>
-        <FileText size={17} />
-        Imprimir / Descargar examen PDF
-      </button>
     </section>
   );
 }
