@@ -377,11 +377,15 @@ function StudentDashboard({ student, modules, grades, onStart }:
     <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-300"><span><b className="text-white">Usuario:</b> {student.username}</span><span><b className="text-white">Matrícula:</b> {student.credential}</span><span><b className="text-white">Turno:</b> {student.shift}</span></div></div><div><div className="mb-4 flex items-end justify-between gap-4"><div><p className="eyebrow">Módulos disponibles</p><h2 className="section-title">Elige una evaluación</h2></div><span className="rounded-full bg-[#0288D1]/10 px-3 py-1 text-xs font-bold text-[#01579B]">{modules.length} módulos</span></div>{modules.length === 0 ? <EmptyState icon={<BookOpen size={25} />} title="No hay módulos disponibles" description="Solicita al docente que publique un módulo." /> : <div className="grid gap-4 md:grid-cols-2">{modules.map((module) => { const latest = grades.find((grade) => grade.studentId === student.id && grade.moduleId === module.id); return <div key={module.id} className="flex flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:border-[#0288D1]/50"><div className="flex items-start gap-3"><div className="icon-tile bg-[#E65100]/10 text-[#E65100]"><BookOpen size={20} /></div><div className="min-w-0"><h3 className="font-extrabold text-slate-900">{module.name}</h3><p className="mt-1 text-sm text-slate-500">{module.description}</p></div></div><div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><span className="text-xs font-bold text-slate-500">{module.questions.length} preguntas · {module.teacher}</span>{latest ? <span className="rounded-full bg-[#4CAF50]/10 px-3 py-1 text-xs font-extrabold text-[#2E7D32]">Último resultado: {latest.score}/100</span> : <button className="primary-button px-4 py-2.5 text-sm" onClick={() => onStart(module.id)}>Iniciar examen <ArrowRight size={15} /></button>}</div></div>; })}</div>}</div></section>;
 }
 
-function TeacherWorkspace({ tab, setTab, students, setStudents, modules, setModules, grades, onNotice }: { tab: TeacherTab; setTab: (tab: TeacherTab) => void; students: Student[]; setStudents: React.Dispatch<React.SetStateAction<Student[]>>; modules: Module[]; setModules: React.Dispatch<React.SetStateAction<Module[]>>; grades: Grade[]; onNotice: (message: string) => void }) {
+function TeacherWorkspace({ tab, setTab, students, setStudents, modules, setModules, grades, onNotice }: 
+  { tab: TeacherTab; setTab: (tab: TeacherTab) => void; students: Student[]; setStudents: React.Dispatch<React.SetStateAction<Student[]>>; 
+    modules: Module[]; setModules: React.Dispatch<React.SetStateAction<Module[]>>; 
+    grades: Grade[]; onNotice: (message: string) => void }) {
   const tabs: { id: TeacherTab; label: string; icon: typeof Users }[] = [
     { id: 'students', label: 'Alumnos', icon: Users }, { id: 'modules', label: 'Módulos', icon: BookOpen }, { id: 'questions', label: 'Banco de Preguntas', icon: BrainCircuit }, { id: 'grades', label: 'Calificaciones', icon: ClipboardCheck },
   ];
-  return <section className="space-y-6"><div className="flex flex-col gap-2"><h1 className="section-title text-3xl sm:text-4xl">Gestión Académica</h1></div><div className="tab-strip">{tabs.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => setTab(id)} className={`tab-button ${tab === id ? 'tab-active' : ''}`}><Icon size={17} /><span>{label}</span></button>)}</div>{tab === 'students' && <StudentsTab students={students} setStudents={setStudents} onNotice={onNotice} />}{tab === 'modules' && <ModulesTab modules={modules} setModules={setModules} onNotice={onNotice} />}{tab === 'questions' && <QuestionsTab modules={modules} setModules={setModules} onNotice={onNotice} />}{tab === 'grades' && <GradesTab modules={modules} grades={grades} />}</section>;
+  return <section className="space-y-6"><div className="flex flex-col gap-2"><h1 className="section-title text-3xl sm:text-4xl">Gestión Académica</h1></div><div className="tab-strip">{tabs.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => setTab(id)} className={`tab-button ${tab === id ? 'tab-active' : ''}`}><Icon size={17} /><span>{label}</span></button>)}</div>{tab === 'students' && <StudentsTab students={students} setStudents={setStudents} onNotice={onNotice} />}{tab === 'modules' && <ModulesTab modules={modules} setModules={setModules} onNotice={onNotice} />}{tab === 'questions' && <QuestionsTab modules={modules} setModules={setModules} onNotice={onNotice} />}
+  {tab === 'grades' && <GradesTab modules={modules} grades={grades} students={students}/>}</section>;
 }
 
 function StudentsTab({ students, setStudents, onNotice }: { students: Student[]; setStudents: React.Dispatch<React.SetStateAction<Student[]>>; onNotice: (message: string) => void }) {
@@ -455,11 +459,117 @@ function QuestionsTab({ modules, setModules, onNotice }: { modules: Module[]; se
   function deleteQuestion(questionId: string) { if (!selectedModule) return; setModules((current) => current.map((module) => module.id === selectedModule.id ? { ...module, questions: module.questions.filter((question) => question.id !== questionId) } : module)); onNotice('Pregunta eliminada del banco.'); }
   return <div className="space-y-6"><div className="panel-card flex flex-col gap-4 sm:flex-row sm:items-end"><div className="flex-1"><label className="field-label" htmlFor="question-module">Módulo del examen</label><select id="question-module" className="field-input" value={selectedId} onChange={(event) => { setSelectedId(event.target.value); resetForm(); }}><option value="">Selecciona un módulo</option>{modules.map((module) => <option key={module.id} value={module.id}>{module.name}</option>)}</select></div><div className="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-500"><BrainCircuit size={17} className="mr-2 inline text-[#E65100]" />Editor asistido</div></div>{selectedModule && <div className="grid items-start gap-6 xl:grid-cols-[1fr_380px]"><div className="panel-card"><div className="mb-5 flex items-center justify-between gap-3"><div><p className="eyebrow">{selectedModule.name}</p><h2 className="section-subtitle">Preguntas del examen</h2></div><span className="count-pill">{selectedModule.questions.length}</span></div>{selectedModule.questions.length === 0 ? <EmptyState icon={<CircleHelp size={25} />} title="Banco vacío" description="Agrega la primera pregunta con el editor." /> : <div className="space-y-3">{selectedModule.questions.map((question, index) => <div key={question.id} className="rounded-2xl border border-slate-200 p-4"><div className="flex items-start gap-3"><span className="number-dot">{index + 1}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="soft-badge">{questionTypeLabel(question.type)}</span></div><p className="mt-2 font-bold text-slate-900">{question.prompt}</p>{question.image && <img src={question.image} alt="Imagen adjunta" className="mt-3 max-h-28 w-full rounded-xl border border-slate-200 object-contain" />}<p className="mt-1 text-xs text-slate-500">{question.type === 'open' ? `${question.keywords.length} palabras clave` : `${question.options.length} opciones`}</p></div><div className="flex gap-1.5"><button className="mini-button" onClick={() => editQuestion(question)}><Pencil size={14} /></button><button className="mini-button danger" onClick={() => deleteQuestion(question.id)}><Trash2 size={14} /></button></div></div></div>)}</div>}</div><div className="panel-card"><div className="mb-5 flex items-center justify-between gap-3"><div><p className="eyebrow">Editor</p><h2 className="section-subtitle">{editingId ? 'Editar pregunta' : 'Nueva pregunta'}</h2></div><button type="button" className="ai-button" onClick={improveWithAI}><BrainCircuit size={15} />Mejorar con IA</button></div><form onSubmit={saveQuestion} className="space-y-4"><div><label className="field-label" htmlFor="question-type">Tipo de pregunta</label><select id="question-type" className="field-input" value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value as QuestionType })}><option value="multiple">Opción múltiple</option><option value="matching">Relación de columnas</option><option value="ordering">Ordenamiento</option><option value="open">Pregunta abierta</option></select></div><div><label className="field-label" htmlFor="question-prompt">Enunciado</label><textarea id="question-prompt" className="field-input min-h-28 resize-y" value={form.prompt} onChange={(event) => setForm({ ...form, prompt: event.target.value })} placeholder="Escribe la pregunta del examen" /></div><div><label className="field-label flex items-center gap-2" htmlFor="question-image"><ImagePlus size={15} className="text-[#0288D1]" />Agregar imagen</label><div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-3"><input id="question-image" type="file" accept="image/*" onChange={handleImageUpload} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#0288D1] file:px-3 file:py-2 file:font-bold file:text-white hover:file:bg-[#01579B]" /><p className="mt-2 text-xs text-slate-500">JPG, PNG o WEBP · máximo 2 MB</p>{form.image && <div className="relative mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white"><img src={form.image} alt="Vista previa de la pregunta" className="max-h-48 w-full object-contain" /><button type="button" aria-label="Eliminar imagen" className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950/80 text-white hover:bg-red-600" onClick={() => setForm((current) => ({ ...current, image: '' }))}><X size={15} /></button></div>}</div></div>{form.type !== 'open' && <div><label className="field-label" htmlFor="question-options">Opciones o pasos <span className="font-normal text-slate-400">(una por línea)</span></label><textarea id="question-options" className="field-input min-h-32 resize-y" value={form.options} onChange={(event) => setForm({ ...form, options: event.target.value })} placeholder="Opción 1\nOpción 2\nOpción 3" /></div>}<div><label className="field-label" htmlFor="question-correct">Respuesta correcta</label><input id="question-correct" className="field-input" value={form.correctAnswer} onChange={(event) => setForm({ ...form, correctAnswer: event.target.value })} placeholder={form.type === 'multiple' || form.type === 'matching' ? 'Índice: 0, 1, 2…' : 'Ej. 1,2,3,4'} /></div>{form.type === 'open' && <div><label className="field-label" htmlFor="question-keywords">Palabras clave <span className="font-normal text-slate-400">(separadas por coma)</span></label><input id="question-keywords" className="field-input" value={form.keywords} onChange={(event) => setForm({ ...form, keywords: event.target.value })} placeholder="destornillador, brocha, antivirus" /></div>}<div className="flex gap-2"><button type="submit" className="primary-button flex-1"><Save size={16} />{editingId ? 'Guardar pregunta' : 'Agregar pregunta'}</button>{editingId && <button type="button" className="secondary-button px-4" onClick={resetForm}><X size={16} /></button>}</div></form></div></div>}</div>;
 }
-
+/*
 function GradesTab({ modules, grades }: { modules: Module[]; grades: Grade[] }) {
   const [filter, setFilter] = useState('all');
   const filtered = filter === 'all' ? grades : grades.filter((grade) => grade.moduleId === filter);
   return <div className="panel-card"><div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="eyebrow">Seguimiento académico</p><h2 className="section-subtitle">Resultados de exámenes</h2></div><div className="w-full sm:max-w-xs"><label className="field-label" htmlFor="grade-filter">Filtrar por módulo</label><select id="grade-filter" className="field-input" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">Todos los módulos</option>{modules.map((module) => <option key={module.id} value={module.id}>{module.name}</option>)}</select></div></div>{filtered.length === 0 ? <EmptyState icon={<ClipboardCheck size={25} />} title="Sin calificaciones" description="Los resultados aparecerán cuando un alumno finalice un examen." /> : <div className="responsive-table"><table><thead><tr><th>Alumno</th><th>Módulo</th><th>Calificación</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>{filtered.map((grade) => <tr key={grade.id}><td><p className="font-bold text-slate-900">{grade.studentName}</p><p className="font-mono text-xs text-slate-500">{grade.credential}</p></td><td className="max-w-xs text-sm">{grade.moduleName}</td><td><span className={`text-lg font-extrabold ${grade.score >= 60 ? 'text-[#2E7D32]' : 'text-[#E65100]'}`}>{grade.score}<span className="text-xs text-slate-400">/100</span></span></td><td className="whitespace-nowrap text-xs text-slate-500">{new Date(grade.submittedAt).toLocaleDateString('es-MX')}</td><td><span className={`soft-badge ${grade.score >= 60 ? 'success' : 'warning'}`}>{grade.score >= 60 ? 'Aprobado' : 'Reforzar'}</span></td></tr>)}</tbody></table></div>}</div>;
+}*/
+
+function GradesTab({ modules, grades, students }: { modules: Module[]; grades: Grade[]; students: Student[] }) {
+  const [moduleFilter, setModuleFilter] = useState('all');
+  const [shiftFilter, setShiftFilter] = useState('all');
+
+  const filtered = grades.filter((grade) => {
+    const matchesModule = moduleFilter === 'all' || grade.moduleId === moduleFilter;
+    const student = students.find((s) => s.id === grade.studentId);
+    const matchesShift = shiftFilter === 'all' || student?.shift === shiftFilter;
+    return matchesModule && matchesShift;
+  });
+
+  return (
+    <div className="panel-card">
+      <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="eyebrow">Seguimiento académico</p>
+          <h2 className="section-subtitle">Resultados de exámenes</h2>
+        </div>
+        <div className="grid w-full gap-3 sm:grid-cols-2 lg:max-w-xl">
+          <div>
+            <label className="field-label" htmlFor="shift-filter">Filtrar por grupo / turno</label>
+            <select
+              id="shift-filter"
+              className="field-input"
+              value={shiftFilter}
+              onChange={(event) => setShiftFilter(event.target.value)}
+            >
+              <option value="all">Todos los grupos</option>
+              {SHIFTS.map((shift) => (
+                <option key={shift} value={shift}>{shift}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="field-label" htmlFor="grade-filter">Filtrar por módulo</label>
+            <select
+              id="grade-filter"
+              className="field-input"
+              value={moduleFilter}
+              onChange={(event) => setModuleFilter(event.target.value)}
+            >
+              <option value="all">Todos los módulos</option>
+              {modules.map((module) => (
+                <option key={module.id} value={module.id}>{module.name}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={<ClipboardCheck size={25} />}
+          title="Sin calificaciones"
+          description="No hay resultados registrados para los filtros seleccionados."
+        />
+      ) : (
+        <div className="responsive-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Alumno</th>
+                <th>Grupo / Turno</th>
+                <th>Módulo</th>
+                <th>Calificación</th>
+                <th>Fecha</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((grade) => {
+                const student = students.find((s) => s.id === grade.studentId);
+                return (
+                  <tr key={grade.id}>
+                    <td>
+                      <p className="font-bold text-slate-900">{grade.studentName}</p>
+                      <p className="font-mono text-xs text-slate-500">{grade.credential}</p>
+                    </td>
+                    <td>
+                      <span className="soft-badge">{student?.shift || 'Sin grupo'}</span>
+                    </td>
+                    <td className="max-w-xs text-sm">{grade.moduleName}</td>
+                    <td>
+                      <span className={`text-lg font-extrabold ${grade.score >= 60 ? 'text-[#2E7D32]' : 'text-[#E65100]'}`}>
+                        {grade.score}<span className="text-xs text-slate-400">/100</span>
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap text-xs text-slate-500">
+                      {new Date(grade.submittedAt).toLocaleDateString('es-MX')}
+                    </td>
+                    <td>
+                      <span className={`soft-badge ${grade.score >= 60 ? 'success' : 'warning'}`}>
+                        {grade.score >= 60 ? 'Aprobado' : 'Reforzar'}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function ExamView({ module, student, answers, setAnswers, onFinish }: { module: Module; student: Student; answers: Record<string, string>; setAnswers: React.Dispatch<React.SetStateAction<Record<string, string>>>; onFinish: () => void }) {
