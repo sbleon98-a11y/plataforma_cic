@@ -275,21 +275,28 @@ function App() {
 
 function Header({ session, onLogo, onMenu, onLogout }: { session: Session | null; onLogo: () => void; onMenu: () => void; onLogout: () => void }) {
   return (
-    <header className="fixed inset-x-0 top-0 z-50 h-[74px] border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="fixed inset-x-0 top-0 z-50 h-[76px] border-b-2 border-[#E65100] bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-full max-w-[1500px] items-center gap-3 px-4 sm:px-6">
-        <button aria-label="Abrir menú" onClick={onMenu} className="icon-button bg-slate-900 text-white hover:bg-slate-700"><Menu size={21} /></button>
+        <button aria-label="Abrir menú" onClick={onMenu} className="icon-button text-slate-800 hover:bg-slate-100">
+          <Menu size={23} />
+        </button>
         <button onClick={onLogo} className="flex min-w-0 items-center gap-3 text-left" aria-label="Ir a Inicio">
-          <img src="/CIC_LOGO.jpg" alt="Logotipo CIC" className="h-11 w-11 rounded-none object-contain shadow-sm ring-1 ring-slate-200" />
+          <img src="/CIC_LOGO.jpg" alt="Logotipo CIC" className="h-12 w-12 rounded-none object-contain" />
           <div className="hidden min-w-0 md:block">
-            <p className="truncate text-sm font-extrabold text-slate-900 lg:text-base">Colegio Iberoamericano en Computación</p>
-            <p className="text-xs font-bold text-[#E65100]">Campus Zimapán</p>
+            <p className="truncate text-base font-extrabold text-slate-900 lg:text-lg">Colegio Iberoamericano en Computación</p>
+            <p className="text-xs font-bold text-[#0288D1]">Campus Zimapán | Plataforma de Evaluación</p>
           </div>
         </button>
-        {session && <button onClick={onLogout} className="ml-auto inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-[#E65100] hover:text-[#E65100] sm:px-4 sm:text-sm"><LogOut size={16} /> <span>Cerrar Sesión</span></button>}
+        {session && (
+          <button onClick={onLogout} className="ml-auto inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-[#E65100] hover:text-[#E65100] sm:px-4 sm:text-sm">
+            <LogOut size={16} /> <span>Cerrar Sesión</span>
+          </button>
+        )}
       </div>
     </header>
   );
 }
+
 /* Atributos de cada pagina en la barra lateral */
 function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; currentView: View; onClose: () => void; onNavigate: (view: View) => void }) {
   const items: { label: string; view: View; icon: typeof LayoutDashboard }[] = [
@@ -317,12 +324,34 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
 /* Pagina principal */
 function Home() {
   return (
-    <section className="flex min-h-[calc(100vh-160px)] items-center justify-center py-10">
-      <div className="home-mark text-center">
-        <img src="/CIC_LOGO.jpg" alt="Logotipo oficial del Colegio Iberoamericano en Computación" className="mx-auto h-48 w-48 rounded-none object-contain shadow-2xl ring-8 ring-white sm:h-56 sm:w-56" />
-        <h1 className="mt-8 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Colegio Iberoamericano en Computación</h1>
-        <p className="mt-2 text-lg font-extrabold text-[#E65100] sm:text-2xl">Campus Zimapán</p>
-        <p className="mx-auto mt-7 max-w-2xl text-base italic leading-relaxed text-slate-500 sm:text-lg">“No importa en la vida cuánto sabes, sino cuánto aplicas lo que sabes.”</p>
+    <section className="flex min-h-[calc(100vh-160px)] items-center justify-center py-8">
+      <div className="w-full max-w-4xl rounded-3xl border border-slate-200/80 bg-white px-6 py-12 text-center shadow-card sm:px-12 sm:py-16">
+        <img
+          src="/CIC_LOGO.jpg"
+          alt="Logotipo oficial del Colegio Iberoamericano en Computación"
+          className="mx-auto h-48 w-48 rounded-none object-contain shadow-2xl ring-8 ring-white sm:h-56 sm:w-56"
+        />
+
+        <div className="mt-8">
+          <span className="inline-block rounded-full bg-[#FEF3C7] px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#92400E]">
+            PORTAL OFICIAL DE EVALUACIONES
+          </span>
+        </div>
+
+        <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
+          Colegio Iberoamericano en Computación
+        </h1>
+
+        <p className="mt-2.5 text-base font-bold text-[#0288D1] sm:text-lg">
+          Campus Zimapán — Sistema de Evaluación Práctica y Teórica
+        </p>
+
+        <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-[#FDE68A] bg-[#FFFBEB]/80 px-6 py-6 sm:px-10">
+          <span className="block font-serif text-3xl font-black leading-none text-[#D97706]">“</span>
+          <p className="mt-1 text-base font-bold italic leading-relaxed text-slate-800 sm:text-lg">
+            “No importa en la vida cuánto sabes, sino cuánto aplicas lo que sabes.”
+          </p>
+        </div>
       </div>
     </section>
   );
