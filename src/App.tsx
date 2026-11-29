@@ -347,7 +347,6 @@ function Home() {
         </p>
 
         <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-[#FDE68A] bg-[#FFFBEB]/80 px-6 py-6 sm:px-10">
-          <span className="block font-serif text-3xl font-black leading-none text-[#D97706]">“</span>
           <p className="mt-1 text-base font-bold italic leading-relaxed text-slate-800 sm:text-lg">
             “No importa en la vida cuánto sabes, sino cuánto aplicas lo que sabes.”
           </p>
