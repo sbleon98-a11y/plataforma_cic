@@ -1,5 +1,17 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  ROLE_PRESETS,
+  authenticateStaff,
+  deleteStaffUserFromCloud,
+  readLocalStaff,
+  saveLocalStaff,
+  syncStaffFromCloud,
+  upsertStaffUser,
+  type StaffPermissions,
+  type StaffRole,
+  type StaffUser,
+} from './staffUsers';
+import {
   ArrowRight,
   BookOpen,
   BrainCircuit,
@@ -25,6 +37,7 @@ import {
   UserPlus,
   Users,
   X,
+  UserCog,
   Home as HomeIcon,
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
@@ -32,7 +45,8 @@ import { supabase } from './supabaseClient';
 type Shift = 'Sábado Matutino' | 'Sábado Vespertino' | 'Domingo Matutino' | 'Domingo Vespertino';
 type QuestionType = 'multiple' | 'matching' | 'ordering' | 'open';
 type View = 'home' | 'student-login' | 'student-dashboard' | 'teacher-login' | 'teacher' | 'exam' | 'result';
-type TeacherTab = 'students' | 'modules' | 'questions' | 'grades';
+type TeacherTab = 'students' | 'modules' | 'questions' | 'grades' | 'staff';
+type Session = { kind: 'student'; studentId: string } | { kind: 'teacher'; admin: StaffUser };
 
 type Student = {
   id: string;
@@ -75,8 +89,6 @@ type Grade = {
   submittedAt: string;
 };
 
-type Session = { kind: 'student'; studentId: string } | { kind: 'teacher'; admin: AdminUser };
-
 type StudentForm = { fullName: string; credential: string; shift: Shift };
 type QuestionForm = { type: QuestionType; prompt: string; image: string; options: string; correctAnswer: string; keywords: string };
 
@@ -89,22 +101,6 @@ type AdminUser = {
   password: string;
 };
 
-const ADMIN_USERS: AdminUser[] = [
-  {
-    id: 'admin-maestra',
-    role: 'Maestra',
-    name: 'Prof. Ing. Berenice De León Sánchez',
-    username: 'maestra',
-    password: '2026',
-  },
-  {
-    id: 'admin-director',
-    role: 'Director',
-    name: 'Dirección Académica CIC',
-    username: 'director',
-    password: '1234',
-  },
-];
 const MAX_RESULT_VIEWS = 6;
 const STORAGE_KEYS = {
   students: 'cic_students',
@@ -293,6 +289,9 @@ function App() {
   const [notice, setNotice] = useState<string>('');
   const [refreshingData, setRefreshingData] = useState(false);
 
+  const [staffUsers, setStaffUsers] = useState<StaffUser[]>(() => readLocalStaff());
+  useEffect(() => saveLocalStaff(staffUsers), [staffUsers]);
+
   useEffect(() => localStorage.setItem(STORAGE_KEYS.students, JSON.stringify(students)), [students]);
   useEffect(() => localStorage.setItem(STORAGE_KEYS.modules, JSON.stringify(modules)), [modules]);
   useEffect(() => localStorage.setItem(STORAGE_KEYS.grades, JSON.stringify(grades)), [grades]);
@@ -472,6 +471,7 @@ function App() {
           )}
           {view === 'teacher-login' && (
             <TeacherLogin
+              staffUsers={staffUsers}
               onLogin={(admin) => {
                 setSession({ kind: 'teacher', admin });
                 setTeacherTab('students');
@@ -490,6 +490,36 @@ function App() {
               modules={modules}
               setModules={setModules}
               grades={grades}
+              staffUsers={staffUsers}
+              setStaffUsers={setStaffUsers}
+              refreshingGrades={refreshingData}
+              onRefreshGrades={() => refreshFromCloud(true)}
+              onNotice={showNotice}
+            />
+          )}
+          {view === 'teacher-login' && (
+            <TeacherLogin
+              staffUsers={staffUsers}
+              onLogin={(admin) => {
+                setSession({ kind: 'teacher', admin });
+                setTeacherTab('students');
+                refreshFromCloud(false);
+                go('teacher');
+              }}
+            />
+          )}
+          {view === 'teacher' && session?.kind === 'teacher' && (
+            <TeacherWorkspace
+              admin={session.admin}
+              tab={teacherTab}
+              setTab={setTeacherTab}
+              students={students}
+              setStudents={setStudents}
+              modules={modules}
+              setModules={setModules}
+              grades={grades}
+              staffUsers={staffUsers}
+              setStaffUsers={setStaffUsers}
               refreshingGrades={refreshingData}
               onRefreshGrades={() => refreshFromCloud(true)}
               onNotice={showNotice}
@@ -641,57 +671,40 @@ function Notice({ message }: { message: string }) {
   );
 }
 
-function TeacherLogin({ onLogin }: { onLogin: (admin: AdminUser) => void }) {
+function TeacherLogin({
+  staffUsers,
+  onLogin,
+}: {
+  staffUsers: StaffUser[];
+  onLogin: (admin: StaffUser) => void;
+}) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [checking, setChecking] = useState(false);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const cleanUser = username.trim().toLowerCase();
-    const cleanPass = password.trim();
-    const found = ADMIN_USERS.find(
-      (user) => user.username.toLowerCase() === cleanUser && user.password === cleanPass
-    );
-    if (found) {
-      onLogin(found);
-    } else {
-      setError('Usuario o contraseña administrativos incorrectos.');
-    }
+    setChecking(true);
+    const found = await authenticateStaff(username, password, staffUsers);
+    setChecking(false);
+    if (found) onLogin(found);
+    else setError('Usuario o contraseña administrativos incorrectos.');
   }
 
   return (
     <AuthCard
       icon={<ShieldCheck size={25} />}
-      title="Configuración / Docente y Dirección"
-      description="Ingresa tu usuario y contraseña institucional para administrar la plataforma."
+      title="Acceso Administrativo y Docente"
+      description="Ingresa tu usuario y contraseña institucional."
       onSubmit={submit}
-      buttonLabel="Acceder a Gestión Académica"
+      buttonLabel={checking ? 'Verificando...' : 'Acceder a Gestión Académica'}
       error={error}
     >
-      <label className="field-label" htmlFor="admin-user">
-        Usuario
-      </label>
-      <input
-        id="admin-user"
-        className="field-input"
-        autoComplete="username"
-        value={username}
-        onChange={(event) => setUsername(event.target.value)}
-        placeholder="maestra o director"
-      />
-      <label className="field-label mt-4" htmlFor="admin-password">
-        Contraseña
-      </label>
-      <input
-        id="admin-password"
-        className="field-input"
-        type="password"
-        autoComplete="current-password"
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        placeholder="••••••••"
-      />
+      <label className="field-label" htmlFor="admin-user">Usuario</label>
+      <input id="admin-user" className="field-input" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="maestra, director, recepcion..." />
+      <label className="field-label mt-4" htmlFor="admin-password">Contraseña</label>
+      <input id="admin-password" className="field-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
     </AuthCard>
   );
 }
@@ -946,11 +959,13 @@ function TeacherWorkspace({
   modules,
   setModules,
   grades,
+  staffUsers,
+  setStaffUsers,
   refreshingGrades,
   onRefreshGrades,
   onNotice,
 }: {
-  admin: AdminUser;
+  admin: StaffUser;
   tab: TeacherTab;
   setTab: (tab: TeacherTab) => void;
   students: Student[];
@@ -958,16 +973,23 @@ function TeacherWorkspace({
   modules: Module[];
   setModules: React.Dispatch<React.SetStateAction<Module[]>>;
   grades: Grade[];
+  staffUsers: StaffUser[];
+  setStaffUsers: React.Dispatch<React.SetStateAction<StaffUser[]>>;
   refreshingGrades: boolean;
   onRefreshGrades: () => void;
   onNotice: (message: string) => void;
 }) {
-  const tabs: { id: TeacherTab; label: string; icon: typeof Users }[] = [
-    { id: 'students', label: 'Alumnos', icon: Users },
-    { id: 'modules', label: 'Módulos', icon: BookOpen },
-    { id: 'questions', label: 'Banco de Preguntas', icon: BrainCircuit },
-    { id: 'grades', label: 'Calificaciones', icon: ClipboardCheck },
+  const p = admin.permissions;
+  const allTabs: { id: TeacherTab; label: string; icon: typeof Users; allowed: boolean }[] = [
+    { id: 'students', label: 'Alumnos', icon: Users, allowed: p.canManageStudents },
+    { id: 'modules', label: 'Módulos', icon: BookOpen, allowed: p.canViewModules },
+    { id: 'questions', label: 'Banco de Preguntas', icon: BrainCircuit, allowed: p.canManageQuestions },
+    { id: 'grades', label: 'Calificaciones', icon: ClipboardCheck, allowed: p.canViewGrades },
+    { id: 'staff', label: 'Personal y Roles', icon: UserCog, allowed: p.canManageStaff },
   ];
+  const visibleTabs = allTabs.filter((t) => t.allowed);
+  const activeTab = visibleTabs.some((t) => t.id === tab) ? tab : visibleTabs[0]?.id || 'grades';
+
   return (
     <section className="space-y-6">
       <div className="flex flex-col gap-1">
@@ -975,17 +997,18 @@ function TeacherWorkspace({
         <h1 className="section-title text-3xl sm:text-4xl">Gestión Académica</h1>
       </div>
       <div className="tab-strip">
-        {tabs.map(({ id, label, icon: Icon }) => (
-          <button key={id} onClick={() => setTab(id)} className={`tab-button ${tab === id ? 'tab-active' : ''}`}>
+        {visibleTabs.map(({ id, label, icon: Icon }) => (
+          <button key={id} onClick={() => setTab(id)} className={`tab-button ${activeTab === id ? 'tab-active' : ''}`}>
             <Icon size={17} />
             <span>{label}</span>
           </button>
         ))}
       </div>
-      {tab === 'students' && <StudentsTab students={students} setStudents={setStudents} onNotice={onNotice} />}
-      {tab === 'modules' && <ModulesTab modules={modules} setModules={setModules} onNotice={onNotice} />}
-      {tab === 'questions' && <QuestionsTab modules={modules} setModules={setModules} onNotice={onNotice} />}
-      {tab === 'grades' && <GradesTab modules={modules} grades={grades} students={students} refreshing={refreshingGrades} onRefresh={onRefreshGrades} />}
+      {activeTab === 'students' && p.canManageStudents && <StudentsTab students={students} setStudents={setStudents} onNotice={onNotice} />}
+      {activeTab === 'modules' && p.canViewModules && <ModulesTab modules={modules} setModules={setModules} canEdit={p.canEditModules} onNotice={onNotice} />}
+      {activeTab === 'questions' && p.canManageQuestions && <QuestionsTab modules={modules} setModules={setModules} onNotice={onNotice} />}
+      {activeTab === 'grades' && p.canViewGrades && <GradesTab modules={modules} grades={grades} students={students} refreshing={refreshingGrades} onRefresh={onRefreshGrades} />}
+      {activeTab === 'staff' && p.canManageStaff && <StaffTab currentAdminId={admin.id} staffUsers={staffUsers} setStaffUsers={setStaffUsers} onNotice={onNotice} />}
     </section>
   );
 }
@@ -1175,12 +1198,23 @@ function StudentsTab({ students, setStudents, onNotice }: { students: Student[];
   );
 }
 
-function ModulesTab({ modules, setModules, onNotice }: { modules: Module[]; setModules: React.Dispatch<React.SetStateAction<Module[]>>; onNotice: (message: string) => void }) {
+function ModulesTab({
+  modules,
+  setModules,
+  canEdit = true,
+  onNotice,
+}: {
+  modules: Module[];
+  setModules: React.Dispatch<React.SetStateAction<Module[]>>;
+  canEdit?: boolean;
+  onNotice: (message: string) => void;
+}) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({ name: '', teacher: '', description: '', locked: false, accessCode: '' });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canEdit) return;
     if (!form.name.trim() || !form.teacher.trim() || !form.description.trim()) {
       onNotice('Completa todos los campos del módulo.');
       return;
@@ -1225,6 +1259,7 @@ function ModulesTab({ modules, setModules, onNotice }: { modules: Module[]; setM
   }
 
   async function toggleLock(module: Module) {
+    if (!canEdit) return;
     const updatedMod: Module = { ...module, locked: !module.locked };
     setModules((prev) => prev.map((m) => (m.id === module.id ? updatedMod : m)));
     if (supabase) {
@@ -1250,68 +1285,70 @@ function ModulesTab({ modules, setModules, onNotice }: { modules: Module[]; setM
   }
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[380px_1fr]">
-      <div className="panel-card">
-        <div className="mb-5 flex items-center gap-3">
-          <div className="icon-tile bg-[#0288D1]/10 text-[#01579B]">{editingId ? <Pencil size={19} /> : <Plus size={19} />}</div>
-          <div>
-            <h2 className="font-extrabold">{editingId ? 'Editar módulo' : 'Crear módulo'}</h2>
-            <p className="text-xs text-slate-500">Añade o configura el candado de una evaluación.</p>
-          </div>
-        </div>
-        <form onSubmit={submit} className="space-y-4">
-          <div>
-            <label className="field-label" htmlFor="module-name">Nombre del Módulo</label>
-            <input id="module-name" className="field-input" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-          </div>
-          <div>
-            <label className="field-label" htmlFor="module-teacher">Profesor Asignado</label>
-            <input id="module-teacher" className="field-input" value={form.teacher} onChange={(event) => setForm({ ...form, teacher: event.target.value })} />
-          </div>
-          <div>
-            <label className="field-label" htmlFor="module-description">Descripción del Módulo</label>
-            <textarea id="module-description" className="field-input min-h-24 resize-y" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
-            <label className="flex cursor-pointer items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-extrabold text-slate-900">Candado del examen</p>
-                <p className="text-xs text-slate-500">Impide iniciar hasta que lo desbloquees</p>
-              </div>
-              <input
-                type="checkbox"
-                checked={form.locked}
-                onChange={(e) => setForm({ ...form, locked: e.target.checked })}
-                className="h-5 w-5 accent-[#E65100]"
-              />
-            </label>
+    <div className={`grid items-start gap-6 ${canEdit ? 'lg:grid-cols-[380px_1fr]' : ''}`}>
+      {canEdit && (
+        <div className="panel-card">
+          <div className="mb-5 flex items-center gap-3">
+            <div className="icon-tile bg-[#0288D1]/10 text-[#01579B]">{editingId ? <Pencil size={19} /> : <Plus size={19} />}</div>
             <div>
-              <label className="field-label" htmlFor="module-code">
-                Código de inicio <span className="font-normal text-slate-400">(opcional)</span>
-              </label>
-              <input
-                id="module-code"
-                className="field-input font-mono uppercase"
-                maxLength={8}
-                placeholder="Ej. CIC26"
-                value={form.accessCode}
-                onChange={(e) => setForm({ ...form, accessCode: e.target.value.toUpperCase() })}
-              />
+              <h2 className="font-extrabold">{editingId ? 'Editar módulo' : 'Crear módulo'}</h2>
+              <p className="text-xs text-slate-500">Añade o configura el candado de una evaluación.</p>
             </div>
           </div>
+          <form onSubmit={submit} className="space-y-4">
+            <div>
+              <label className="field-label" htmlFor="module-name">Nombre del Módulo</label>
+              <input id="module-name" className="field-input" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="module-teacher">Profesor Asignado</label>
+              <input id="module-teacher" className="field-input" value={form.teacher} onChange={(event) => setForm({ ...form, teacher: event.target.value })} />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="module-description">Descripción del Módulo</label>
+              <textarea id="module-description" className="field-input min-h-24 resize-y" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
+            </div>
 
-          <button className="primary-button w-full" type="submit">
-            {editingId ? <Save size={16} /> : <Plus size={16} />}
-            {editingId ? 'Guardar cambios' : 'Crear Módulo'}
-          </button>
-          {editingId && (
-            <button type="button" className="text-button w-full" onClick={cancelEdit}>
-              Cancelar edición
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
+              <label className="flex cursor-pointer items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-extrabold text-slate-900">Candado del examen</p>
+                  <p className="text-xs text-slate-500">Impide iniciar hasta que lo desbloquees</p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={form.locked}
+                  onChange={(e) => setForm({ ...form, locked: e.target.checked })}
+                  className="h-5 w-5 accent-[#E65100]"
+                />
+              </label>
+              <div>
+                <label className="field-label" htmlFor="module-code">
+                  Código de inicio <span className="font-normal text-slate-400">(opcional)</span>
+                </label>
+                <input
+                  id="module-code"
+                  className="field-input font-mono uppercase"
+                  maxLength={8}
+                  placeholder="Ej. CIC26"
+                  value={form.accessCode}
+                  onChange={(e) => setForm({ ...form, accessCode: e.target.value.toUpperCase() })}
+                />
+              </div>
+            </div>
+
+            <button className="primary-button w-full" type="submit">
+              {editingId ? <Save size={16} /> : <Plus size={16} />}
+              {editingId ? 'Guardar cambios' : 'Crear Módulo'}
             </button>
-          )}
-        </form>
-      </div>
+            {editingId && (
+              <button type="button" className="text-button w-full" onClick={cancelEdit}>
+                Cancelar edición
+              </button>
+            )}
+          </form>
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         {modules.map((module) => (
@@ -1324,9 +1361,11 @@ function ModulesTab({ modules, setModules, onNotice }: { modules: Module[]; setM
                 <h2 className="font-extrabold text-slate-900">{module.name}</h2>
                 <p className="mt-1 text-xs font-bold text-[#E65100]">{module.teacher}</p>
               </div>
-              <button type="button" className="mini-button ml-auto" title="Editar módulo" onClick={() => editModule(module)}>
-                <Pencil size={14} />
-              </button>
+              {canEdit && (
+                <button type="button" className="mini-button ml-auto" title="Editar módulo" onClick={() => editModule(module)}>
+                  <Pencil size={14} />
+                </button>
+              )}
             </div>
 
             <p className="mt-4 flex-1 text-sm leading-relaxed text-slate-500">{module.description}</p>
@@ -1339,24 +1378,30 @@ function ModulesTab({ modules, setModules, onNotice }: { modules: Module[]; setM
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs font-bold text-slate-500">
               <span>{module.questions.length} preguntas</span>
-              <button
-                type="button"
-                onClick={() => toggleLock(module)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${module.locked
-                  ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                  : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
-                  }`}
-              >
-                {module.locked ? (
-                  <>
-                    <Lock size={13} /> Bloqueado (Clic para abrir)
-                  </>
-                ) : (
-                  <>
-                    <Unlock size={13} /> Abierto (Clic para bloquear)
-                  </>
-                )}
-              </button>
+              {canEdit ? (
+                <button
+                  type="button"
+                  onClick={() => toggleLock(module)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${module.locked
+                      ? 'bg-red-100 text-red-700 hover:bg-red-200'
+                      : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
+                    }`}
+                >
+                  {module.locked ? (
+                    <>
+                      <Lock size={13} /> Bloqueado (Clic para abrir)
+                    </>
+                  ) : (
+                    <>
+                      <Unlock size={13} /> Abierto (Clic para bloquear)
+                    </>
+                  )}
+                </button>
+              ) : (
+                <span className={`soft-badge ${module.locked ? 'warning' : 'success'}`}>
+                  {module.locked ? 'Bloqueado' : 'Abierto'}
+                </span>
+              )}
             </div>
           </div>
         ))}
@@ -1969,6 +2014,212 @@ function EmptyState({ icon, title, description }: { icon: React.ReactNode; title
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#0288D1] shadow-sm">{icon}</div>
       <h3 className="mt-3 font-extrabold text-slate-800">{title}</h3>
       <p className="mt-1 text-sm text-slate-500">{description}</p>
+    </div>
+  );
+}
+
+function StaffTab({
+  currentAdminId,
+  staffUsers,
+  setStaffUsers,
+  onNotice,
+}: {
+  currentAdminId: string;
+  staffUsers: StaffUser[];
+  setStaffUsers: React.Dispatch<React.SetStateAction<StaffUser[]>>;
+  onNotice: (message: string) => void;
+}) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [role, setRole] = useState<StaffRole>('Recepción');
+  const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [permissions, setPermissions] = useState<StaffPermissions>(ROLE_PRESETS['Recepción']);
+
+  function handleRoleChange(nextRole: StaffRole) {
+    setRole(nextRole);
+    setPermissions(ROLE_PRESETS[nextRole]);
+  }
+
+  function resetForm() {
+    setEditingId(null);
+    setRole('Recepción');
+    setName('');
+    setUsername('');
+    setPassword('');
+    setPermissions(ROLE_PRESETS['Recepción']);
+  }
+
+  async function saveUser(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!name.trim() || !username.trim() || !password.trim()) {
+      onNotice('Completa nombre, usuario y contraseña.');
+      return;
+    }
+    const cleanUser = username.trim().toLowerCase();
+    const duplicate = staffUsers.some((u) => u.username.toLowerCase() === cleanUser && u.id !== editingId);
+    if (duplicate) {
+      onNotice('Ese nombre de usuario ya existe.');
+      return;
+    }
+
+    const target: StaffUser = {
+      id: editingId || uid('staff'),
+      role,
+      name: name.trim(),
+      username: cleanUser,
+      password: password.trim(),
+      permissions,
+    };
+
+    setStaffUsers((prev) =>
+      editingId ? prev.map((u) => (u.id === editingId ? target : u)) : [...prev, target]
+    );
+    await upsertStaffUser(target);
+    onNotice(editingId ? 'Usuario actualizado.' : 'Usuario administrativo creado.');
+    resetForm();
+  }
+
+  function editUser(user: StaffUser) {
+    setEditingId(user.id);
+    setRole(user.role);
+    setName(user.name);
+    setUsername(user.username);
+    setPassword(user.password);
+    setPermissions(user.permissions);
+  }
+
+  async function removeUser(id: string) {
+    if (id === currentAdminId) {
+      onNotice('No puedes eliminar tu propia cuenta activa.');
+      return;
+    }
+    setStaffUsers((prev) => prev.filter((u) => u.id !== id));
+    await deleteStaffUserFromCloud(id);
+    onNotice('Usuario eliminado.');
+  }
+
+  const permissionLabels: { key: keyof StaffPermissions; label: string }[] = [
+    { key: 'canManageStudents', label: 'Crear y editar alumnos' },
+    { key: 'canViewModules', label: 'Ver módulos' },
+    { key: 'canEditModules', label: 'Crear/editar módulos y candado' },
+    { key: 'canManageQuestions', label: 'Gestionar banco de preguntas' },
+    { key: 'canViewGrades', label: 'Ver calificaciones' },
+    { key: 'canManageStaff', label: 'Administrar personal y roles' },
+  ];
+
+  return (
+    <div className="grid items-start gap-6 xl:grid-cols-[390px_1fr]">
+      <div className="panel-card">
+        <div className="mb-5 flex items-center gap-3">
+          <div className="icon-tile bg-[#0288D1]/10 text-[#01579B]">
+            <UserCog size={19} />
+          </div>
+          <div>
+            <h2 className="font-extrabold">{editingId ? 'Editar cuenta' : 'Nuevo usuario de personal'}</h2>
+            <p className="text-xs text-slate-500">Define el rol y los permisos de acceso.</p>
+          </div>
+        </div>
+
+        <form onSubmit={saveUser} className="space-y-4">
+          <div>
+            <label className="field-label" htmlFor="staff-role">Rol</label>
+            <select id="staff-role" className="field-input" value={role} onChange={(e) => handleRoleChange(e.target.value as StaffRole)}>
+              <option value="Recepción">Recepción (Solo consulta)</option>
+              <option value="Docente">Docente auxiliar</option>
+              <option value="Maestra">Maestra (Administrador)</option>
+              <option value="Director">Director (Administrador)</option>
+            </select>
+          </div>
+          <div>
+            <label className="field-label" htmlFor="staff-name">Nombre completo</label>
+            <input id="staff-name" className="field-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del personal" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="field-label" htmlFor="staff-user">Usuario</label>
+              <input id="staff-user" className="field-input" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="recepcion" />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="staff-pass">Contraseña</label>
+              <input id="staff-pass" className="field-input" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="1234" />
+            </div>
+          </div>
+
+          <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Permisos habilitados</p>
+            {permissionLabels.map(({ key, label }) => (
+              <label key={key} className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold text-slate-700">
+                <span>{label}</span>
+                <input
+                  type="checkbox"
+                  checked={permissions[key]}
+                  onChange={(e) => setPermissions((prev) => ({ ...prev, [key]: e.target.checked }))}
+                  className="h-4 w-4 accent-[#E65100]"
+                />
+              </label>
+            ))}
+          </div>
+
+          <button type="submit" className="primary-button w-full">
+            <Save size={16} />
+            {editingId ? 'Guardar cambios' : 'Crear usuario'}
+          </button>
+          {editingId && (
+            <button type="button" className="text-button w-full" onClick={resetForm}>
+              Cancelar edición
+            </button>
+          )}
+        </form>
+      </div>
+
+      <div className="panel-card overflow-hidden">
+        <div className="mb-5 flex items-center justify-between gap-4">
+          <div>
+            <p className="eyebrow">Control de accesos</p>
+            <h2 className="section-subtitle">Personal registrado</h2>
+          </div>
+          <span className="count-pill">{staffUsers.length}</span>
+        </div>
+
+        <div className="responsive-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Rol</th>
+                <th>Usuario / Clave</th>
+                <th>Permisos</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {staffUsers.map((u) => (
+                <tr key={u.id}>
+                  <td className="font-bold text-slate-900">{u.name}</td>
+                  <td><span className="soft-badge">{u.role}</span></td>
+                  <td className="font-mono text-xs">{u.username} / {u.password}</td>
+                  <td className="text-xs text-slate-500">
+                    {Object.values(u.permissions).filter(Boolean).length} de 6 activos
+                  </td>
+                  <td>
+                    <div className="flex gap-1.5">
+                      <button type="button" className="mini-button" title="Editar" onClick={() => editUser(u)}>
+                        <Pencil size={14} />
+                      </button>
+                      {u.id !== currentAdminId && (
+                        <button type="button" className="mini-button danger" title="Eliminar" onClick={() => removeUser(u.id)}>
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }
