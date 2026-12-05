@@ -436,7 +436,13 @@ function App() {
 
   return (
     <div className="min-h-screen bg-[#f7f9fc] text-slate-800">
-      <Header session={session} onLogo={() => go('home')} onMenu={() => setSidebarOpen((open) => !open)} onLogout={logout} />
+      <Header
+        session={session}
+        studentName={currentStudent?.fullName}
+        onLogo={() => go('home')}
+        onMenu={() => setSidebarOpen((open) => !open)}
+        onLogout={logout}
+      />
       <Sidebar open={sidebarOpen} currentView={view} onClose={() => setSidebarOpen(false)} onNavigate={go} />
       {sidebarOpen && <button aria-label="Cerrar menú" className="fixed inset-0 z-30 bg-slate-950/40 md:bg-slate-950/20" onClick={() => setSidebarOpen(false)} />}
 
@@ -511,7 +517,19 @@ function App() {
   );
 }
 
-function Header({ session, onLogo, onMenu, onLogout }: { session: Session | null; onLogo: () => void; onMenu: () => void; onLogout: () => void }) {
+function Header({
+  session,
+  studentName,
+  onLogo,
+  onMenu,
+  onLogout,
+}: {
+  session: Session | null;
+  studentName?: string;
+  onLogo: () => void;
+  onMenu: () => void;
+  onLogout: () => void;
+}) {
   return (
     <header className="fixed inset-x-0 top-0 z-50 h-[76px] border-b-2 border-[#E65100] bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-full max-w-[1500px] items-center gap-3 px-4 sm:px-6">
@@ -530,6 +548,11 @@ function Header({ session, onLogo, onMenu, onLogout }: { session: Session | null
             {session.kind === 'teacher' && (
               <span className="hidden rounded-full bg-slate-900 px-3 py-1 text-xs font-extrabold text-[#FBC02D] sm:inline-block">
                 {session.admin.role}: {session.admin.name}
+              </span>
+            )}
+            {session.kind === 'student' && studentName && (
+              <span className="hidden rounded-full bg-slate-900 px-3 py-1 text-xs font-extrabold text-[#38BDF8] sm:inline-block">
+                Alumno: {studentName}
               </span>
             )}
             <button onClick={onLogout} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-[#E65100] hover:text-[#E65100] sm:px-4 sm:text-sm">
@@ -1344,8 +1367,8 @@ function ModulesTab({
                     type="button"
                     onClick={() => toggleLock(module)}
                     className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${module.locked
-                        ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                        : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
+                      ? 'bg-red-100 text-red-700 hover:bg-red-200'
+                      : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
                       }`}
                   >
                     {module.locked ? (
