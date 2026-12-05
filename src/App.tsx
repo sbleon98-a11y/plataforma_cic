@@ -551,7 +551,7 @@ function Header({
               </span>
             )}
             {session.kind === 'student' && studentName && (
-              <span className="hidden rounded-full bg-slate-900 px-3 py-1 text-xs font-extrabold text-[#38BDF8] sm:inline-block">
+              <span className="hidden rounded-full bg-slate-900 px-3 py-1 text-sm font-extrabold text-[#38BDF8] sm:inline-block">
                 Alumno: {studentName}
               </span>
             )}
