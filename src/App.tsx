@@ -299,32 +299,26 @@ function App() {
         supabase.from('cic_grades').select('*').order('submitted_at', { ascending: false }),
       ]);
 
-      const localStudents = readStorage<Student[]>(STORAGE_KEYS.students, []);
-      const localModules = readStorage<Module[]>(STORAGE_KEYS.modules, defaultModules);
-      const localGrades = readStorage<Grade[]>(STORAGE_KEYS.grades, []);
-
       if (!stRes.error && stRes.data) {
-        if (stRes.data.length > 0) {
-          setStudents(stRes.data.map(fromDbStudent));
-        } else if (localStudents.length > 0) {
-          await supabase.from('cic_students').upsert(localStudents.map(toDbStudent));
-        }
+        setStudents(stRes.data.map(fromDbStudent));
       }
 
       if (!modRes.error && modRes.data) {
-        if (modRes.data.length > 0) {
-          setModules(modRes.data.map(fromDbModule));
-        } else if (localModules.length > 0) {
-          await supabase.from('cic_modules').upsert(localModules.map(toDbModule));
-        }
+        setModules(modRes.data.map(fromDbModule));
       }
 
       if (!grRes.error && grRes.data) {
-        if (grRes.data.length > 0) {
-          setGrades(grRes.data.map(fromDbGrade));
-        } else if (localGrades.length > 0) {
-          await supabase.from('cic_grades').upsert(localGrades.map(toDbGrade));
-        }
+        const cloudGrades = grRes.data.map(fromDbGrade);
+        setGrades(cloudGrades);
+
+        const validIds = new Set(cloudGrades.map((g) => g.id));
+        setResultViews((prev) => {
+          const cleaned: Record<string, number> = {};
+          for (const [id, count] of Object.entries(prev)) {
+            if (validIds.has(id)) cleaned[id] = count;
+          }
+          return cleaned;
+        });
       }
 
       const cloudStaff = await syncStaffFromCloud();
@@ -407,13 +401,16 @@ function App() {
     if (!activeModule || !currentStudent) return;
     const score = activeModule.questions.length
       ? Math.round(
-          (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id]), 0) /
-            activeModule.questions.length) *
-            100
-        )
+        (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id]), 0) /
+          activeModule.questions.length) *
+        100
+      )
       : 0;
+
+    // Si ya tenía un intento previo en este módulo, reutilizamos su ID para actualizarlo en la BD
+    const previousGrade = grades.find((g) => g.studentId === currentStudent.id && g.moduleId === activeModule.id);
     const grade: Grade = {
-      id: uid('grade'),
+      id: previousGrade ? previousGrade.id : uid('grade'),
       studentId: currentStudent.id,
       studentName: currentStudent.fullName,
       credential: currentStudent.credential,
@@ -423,7 +420,8 @@ function App() {
       answers: examAnswers,
       submittedAt: new Date().toISOString(),
     };
-    setGrades((current) => [grade, ...current]);
+
+    setGrades((current) => [grade, ...current.filter((g) => g.id !== grade.id)]);
     if (supabase) {
       await supabase.from('cic_grades').upsert(toDbGrade(grade));
     }
@@ -875,21 +873,21 @@ function StudentDashboard({
                             onClick={() => onViewResult(latest.id)}
                             className="secondary-button px-3 py-1.5 text-xs"
                           >
-                            <Eye size={14} /> Ver comprobante y respuestas ({remainingViews}/{MAX_RESULT_VIEWS} disp.)
+                            <Eye size={14} /> Ver comprobante ({remainingViews}/{MAX_RESULT_VIEWS})
                           </button>
                         ) : (
                           <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-500">
                             Comprobante visto (2/2)
                           </span>
                         )}
-                        {module.questions.length > Object.keys(latest.answers || {}).length && !module.locked && (
+                        {!module.locked && (
                           <button
                             type="button"
                             className="primary-button px-3.5 py-1.5 text-xs"
                             disabled={startingId === module.id}
                             onClick={() => handleStartClick(module)}
                           >
-                            {startingId === module.id ? 'Cargando...' : 'Responder con preguntas nuevas'} <ArrowRight size={14} />
+                            {startingId === module.id ? 'Cargando...' : 'Volver a contestar'} <ArrowRight size={14} />
                           </button>
                         )}
                       </div>
@@ -1190,13 +1188,13 @@ function ModulesTab({
       const updated = modules.map((module) =>
         module.id === editingId
           ? {
-              ...module,
-              name: form.name.trim(),
-              teacher: form.teacher.trim(),
-              description: form.description.trim(),
-              locked: form.locked,
-              accessCode: form.accessCode.trim().toUpperCase(),
-            }
+            ...module,
+            name: form.name.trim(),
+            teacher: form.teacher.trim(),
+            description: form.description.trim(),
+            locked: form.locked,
+            accessCode: form.accessCode.trim().toUpperCase(),
+          }
           : module
       );
       setModules(updated);
@@ -1349,11 +1347,10 @@ function ModulesTab({
                 <button
                   type="button"
                   onClick={() => toggleLock(module)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
-                    module.locked
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${module.locked
                       ? 'bg-red-100 text-red-700 hover:bg-red-200'
                       : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
-                  }`}
+                    }`}
                 >
                   {module.locked ? (
                     <>
@@ -1922,15 +1919,13 @@ function ResultView({
               return (
                 <div
                   key={question.id}
-                  className={`rounded-2xl border p-4 ${
-                    correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'
-                  }`}
+                  className={`rounded-2xl border p-4 ${correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'
+                    }`}
                 >
                   <div className="flex items-start gap-3">
                     <span
-                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${
-                        correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'
-                      }`}
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'
+                        }`}
                     >
                       {correct ? <Check size={14} /> : index + 1}
                     </span>
@@ -1940,9 +1935,8 @@ function ResultView({
                           {index + 1}. {question.prompt}
                         </p>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
-                            correct ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
-                          }`}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${correct ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
+                            }`}
                         >
                           {correct ? 'Correcta' : 'Incorrecta'}
                         </span>
