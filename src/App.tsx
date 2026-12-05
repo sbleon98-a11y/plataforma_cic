@@ -1,7 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   ROLE_PRESETS,
-  
   authenticateStaff,
   deleteStaffUserFromCloud,
   readLocalStaff,
@@ -103,38 +102,262 @@ const STORAGE_KEYS = {
   resultViews: 'cic_result_views',
 };
 
+const MATCHING_OPTIONS = [
+  'A.- Preventivo',
+  'B.- Preventivo Físico',
+  'C.- Microsoft Scandisk',
+  'D.- Liberador de espacio en disco duro',
+  'E.- Mantenimiento de equipo de cómputo',
+  'F.- Punto de recuperación',
+  'G.- Preventivo Lógico',
+  'H.- Copia de seguridad',
+  'I.- Antivirus',
+  'J.- Desfragmentador',
+];
+
 const defaultQuestions: Question[] = [
   {
-    id: 'q-default-1',
-    type: 'multiple',
-    prompt: '¿Cuál es el objetivo principal del mantenimiento preventivo?',
-    options: ['Anticiparse a las fallas antes de que ocurran', 'Reparar el equipo después de una falla', 'Cambiar todos los componentes', 'Instalar programas nuevos'],
-    correctAnswer: '0',
-    keywords: [],
-  },
-  {
-    id: 'q-default-2',
+    id: 'q-mant-1',
     type: 'matching',
-    prompt: 'Relaciona Scandisk con su función principal.',
-    options: ['Examina el disco en busca de errores', 'Elimina archivos temporales', 'Detecta virus', 'Crea respaldos'],
+    prompt: 'Se trata de actividades tanto físicas como lógicas que buscan reducir la posibilidad de fallas en los equipos de cómputo e inclusive la corrección de fallas menores.',
+    options: MATCHING_OPTIONS,
     correctAnswer: '0',
     keywords: [],
   },
   {
-    id: 'q-default-3',
-    type: 'ordering',
-    prompt: 'Escribe en orden los pasos básicos antes de limpiar el interior de un gabinete.',
-    options: ['Desconectar la corriente', 'Descargar electricidad estática', 'Retirar el polvo', 'Verificar el funcionamiento'],
-    correctAnswer: '1,2,3,4',
+    id: 'q-mant-2',
+    type: 'matching',
+    prompt: 'Es el conjunto de actividades encaminadas a proteger los equipos de cómputo de posibles fallas, utilizando métodos de limpieza física y también métodos basados en el uso de Software.',
+    options: MATCHING_OPTIONS,
+    correctAnswer: '1',
     keywords: [],
   },
   {
-    id: 'q-default-4',
-    type: 'open',
-    prompt: 'Menciona dos herramientas utilizadas en mantenimiento correctivo.',
-    options: [],
-    correctAnswer: '',
-    keywords: ['destornillador', 'brocha', 'multimetro', 'aire comprimido', 'antivirus', 'pinzas'],
+    id: 'q-mant-3',
+    type: 'matching',
+    prompt: 'Nos permite realizar inspecciones de funcionamiento de nuestro equipo, evaluar, hacer reparaciones y limpieza.',
+    options: MATCHING_OPTIONS,
+    correctAnswer: '4',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-4',
+    type: 'matching',
+    prompt: 'Está orientado a la parte del software como: sistemas operativos, programas de aplicación, utilitarios y juegos.',
+    options: MATCHING_OPTIONS,
+    correctAnswer: '6',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-5',
+    type: 'matching',
+    prompt: 'Herramienta útil para la búsqueda de errores en superficie de disco, así como la reparación de archivos dañados y reparación de clúster.',
+    options: MATCHING_OPTIONS,
+    correctAnswer: '2',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-6',
+    type: 'matching',
+    prompt: 'Herramienta que reacomoda los archivos del disco duro sin dejar espacios y a la vez se optimiza el rendimiento del sistema haciendo más rápida la ejecución de aplicaciones y archivos.',
+    options: MATCHING_OPTIONS,
+    correctAnswer: '9',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-7',
+    type: 'matching',
+    prompt: 'Herramienta que ayuda a liberar espacio en el disco local donde se aloja Windows.',
+    options: MATCHING_OPTIONS,
+    correctAnswer: '3',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-8',
+    type: 'matching',
+    prompt: 'Herramienta que monitorea, corrige, borra y pone en cuarentena archivos de sistema o personales por virus detectados. De esta aplicación se pueden encontrar muchas compañías distintas.',
+    options: MATCHING_OPTIONS,
+    correctAnswer: '8',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-9',
+    type: 'matching',
+    prompt: 'Herramienta para crear respaldo del sistema o archivos personales. Estas copias de seguridad pueden ser almacenadas en dispositivos externos como DVD, discos duros y Cintas Magnéticas.',
+    options: MATCHING_OPTIONS,
+    correctAnswer: '7',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-10',
+    type: 'matching',
+    prompt: 'Herramienta para crear y regresar a un estado anterior en el que el equipo funcionaba bien.',
+    options: MATCHING_OPTIONS,
+    correctAnswer: '5',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-11',
+    type: 'multiple',
+    prompt: '1.- ¿El mantenimiento de equipo de cómputo incluye no sólo computadoras, sino también?',
+    options: ['El ratón, impresoras', 'Teclados, pantallas, etc.', 'Sistema Operativo', 'Todas las anteriores'],
+    correctAnswer: '3',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-12',
+    type: 'multiple',
+    prompt: '2.- ¿Cuáles son los tipos de mantenimiento?',
+    options: ['Mantenimiento preventivo y correctivo', 'Mantenimiento Físico y Lógico', 'Mantenimiento Correctivo', 'Todas las anteriores'],
+    correctAnswer: '0',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-13',
+    type: 'multiple',
+    prompt: '3.- ¿Mantenimiento que se encarga de proteger los equipos de cómputo?',
+    options: ['Correctivo', 'Preventivo', 'Físico', 'Todas las anteriores'],
+    correctAnswer: '1',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-14',
+    type: 'multiple',
+    prompt: '4.- ¿Cuáles son los tipos de mantenimiento preventivo?',
+    options: [
+      'Mantenimiento Preventivo Físico y Preventivo Lógico',
+      'Mantenimiento Correctivo y Formateo',
+      'Mantenimiento Interno y Externo',
+      'Mantenimiento de Hardware y Redes',
+    ],
+    correctAnswer: '0',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-15',
+    type: 'multiple',
+    prompt: '5.- ¿Cuáles son las precauciones que se deben de tomar en cuenta para realizar un mantenimiento preventivo Físico?',
+    options: [
+      'Desconectar de la fuente de energía el equipo.',
+      'Nunca rocíe fluidos de limpieza directamente sobre los componentes de una computadora. Siempre debe ser sobre un paño.',
+      'No permita que ningún líquido corra o gotee cerca de los dispositivos. Jamás los deje húmedos.',
+      'Todas las anteriores',
+    ],
+    correctAnswer: '3',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-16',
+    type: 'multiple',
+    prompt: '6.- Selecciona el orden correcto (del 1 al 4) para realizar el procedimiento del mantenimiento preventivo Físico:',
+    options: [
+      '1) Disponer de herramientas, 2) Desconectar de la energía, 3) Quitarse la estática, 4) Desarmar el equipo',
+      '1) Desarmar el equipo, 2) Desconectar de la energía, 3) Quitarse la estática, 4) Disponer de herramientas',
+      '1) Quitarse la estática, 2) Desarmar el equipo, 3) Disponer de herramientas, 4) Desconectar de la energía',
+      '1) Desconectar de la energía, 2) Desarmar el equipo, 3) Disponer de herramientas, 4) Quitarse la estática',
+    ],
+    correctAnswer: '0',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-17',
+    type: 'multiple',
+    prompt: '7.- ¿Es el conjunto de actividades encaminadas a corregir algunos daños de los equipos de cómputo de posibles fallas, reemplazar las partes físicas externas o internas y restaurar, eliminar o cambiar el Software?',
+    options: [
+      'Mantenimiento Preventivo Físico',
+      'Mantenimiento Correctivo Lógico',
+      'Mantenimiento Correctivo',
+      'Mantenimiento Preventivo Lógico',
+    ],
+    correctAnswer: '2',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-18',
+    type: 'multiple',
+    prompt: '8.- ¿Qué herramientas se utilizan principalmente para dar mantenimiento correctivo físico a las computadoras?',
+    options: [
+      'Destornilladores, brocha, aire comprimido, pasta térmica y pulsera antiestática',
+      'Únicamente programas antivirus y desfragmentador de disco',
+      'Solo un paño húmedo y agua destilada',
+      'Liberador de espacio y copias de seguridad',
+    ],
+    correctAnswer: '0',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-19',
+    type: 'multiple',
+    prompt: '9.- ¿Se refiere a la realización de un diagnóstico exacto sobre un equipo de cómputo, para poder corregir un daño que este haya recibido, y reemplazar las partes dañadas ya sean externas o internas?',
+    options: [
+      'Mantenimiento Preventivo Físico',
+      'Mantenimiento Correctivo Lógico',
+      'Mantenimiento Correctivo',
+      'Mantenimiento Preventivo Lógico',
+    ],
+    correctAnswer: '2',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-20',
+    type: 'multiple',
+    prompt: '10.- ¿Se refiere a la realización de un diagnóstico exacto sobre un equipo de cómputo, para poder corregir un daño lógico, formateando el SO o instalando un programa dañado o un driver?',
+    options: [
+      'Mantenimiento Preventivo Físico',
+      'Mantenimiento Correctivo Lógico',
+      'Mantenimiento Correctivo Físico',
+      'Mantenimiento Preventivo Lógico',
+    ],
+    correctAnswer: '1',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-21',
+    type: 'multiple',
+    prompt: 'Observa el diagrama de la tarjeta madre: ¿En qué número de conector o ranura se instala el Microprocesador (CPU)?',
+    options: ['Número 1 (Socket central)', 'Número 3 (Ranuras DIMM)', 'Número 6 (ATX1)', 'Número 7 (PCI_E1)'],
+    correctAnswer: '0',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-22',
+    type: 'multiple',
+    prompt: 'Observa el diagrama de la tarjeta madre: ¿En qué número de ranuras se instala la Memoria RAM (DIMM1 y DIMM2)?',
+    options: ['Número 2', 'Número 3', 'Número 4', 'Número 8'],
+    correctAnswer: '1',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-23',
+    type: 'multiple',
+    prompt: 'Observa el diagrama de la tarjeta madre: ¿En qué número de conector se conecta el Cable de datos HDD y Lectora de CD/DVD (IDE1)?',
+    options: ['Número 4', 'Número 5', 'Número 7', 'Número 8'],
+    correctAnswer: '0',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-24',
+    type: 'multiple',
+    prompt: 'Observa el diagrama de la tarjeta madre: ¿Qué números corresponden a los conectores principales de alimentación de la Fuente de poder (PWRCONN1 y ATX1)?',
+    options: ['Números 1 y 2', 'Números 3 y 4', 'Números 5 y 6', 'Números 7 y 8'],
+    correctAnswer: '2',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-25',
+    type: 'multiple',
+    prompt: 'Observa el diagrama de la tarjeta madre: ¿En qué número de ranura se instala la Tarjeta de video (PCI_E1)?',
+    options: ['Número 2', 'Número 4', 'Número 6', 'Número 7'],
+    correctAnswer: '3',
+    keywords: [],
+  },
+  {
+    id: 'q-mant-26',
+    type: 'multiple',
+    prompt: 'Observa el diagrama de la tarjeta madre: ¿En qué número de puerto se conecta el Cable de datos del Floppy (FDD1)?',
+    options: ['Número 2 (CPUFAN1)', 'Número 4 (IDE1)', 'Número 6 (ATX1)', 'Número 8 (FDD1)'],
+    correctAnswer: '3',
+    keywords: [],
   },
 ];
 
@@ -407,10 +630,10 @@ function App() {
     if (!activeModule || !currentStudent) return;
     const score = activeModule.questions.length
       ? Math.round(
-        (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id]), 0) /
-          activeModule.questions.length) *
-        100
-      )
+          (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id]), 0) /
+            activeModule.questions.length) *
+            100
+        )
       : 0;
 
     const previousGrade = grades.find((g) => g.studentId === currentStudent.id && g.moduleId === activeModule.id);
@@ -552,7 +775,7 @@ function Header({
               </span>
             )}
             {session.kind === 'student' && studentName && (
-              <span className="hidden rounded-full bg-slate-900 px-3 py-1 text-sm font-extrabold text-[#38BDF8] sm:inline-block">
+              <span className="hidden rounded-full bg-slate-900 px-3.5 py-1.5 text-sm font-extrabold text-[#38BDF8] sm:inline-block">
                 Alumno: {studentName}
               </span>
             )}
@@ -584,8 +807,9 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
         <div>
           <button
             onClick={() => onNavigate('home')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-extrabold transition ${isHome ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-              }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-extrabold transition ${
+              isHome ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+            }`}
           >
             <HomeIcon size={20} className={isHome ? 'text-white' : 'text-[#EA580C]'} />
             <span>Inicio</span>
@@ -596,8 +820,9 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
           <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">PORTAL DEL ALUMNO</p>
           <button
             onClick={() => onNavigate('student-login')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${isStudent ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-              }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${
+              isStudent ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+            }`}
           >
             <GraduationCap size={20} className={isStudent ? 'text-white' : 'text-[#38BDF8]'} />
             <span>Acceso de Alumnos</span>
@@ -608,8 +833,9 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
           <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">ADMINISTRACIÓN</p>
           <button
             onClick={() => onNavigate('teacher-login')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${isTeacher ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-              }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${
+              isTeacher ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+            }`}
           >
             <Settings size={20} className={isTeacher ? 'text-white' : 'text-[#F59E0B]'} />
             <span>Configuración / Docente</span>
@@ -1244,14 +1470,14 @@ function ModulesTab({
       const updated = modules.map((module) =>
         module.id === editingId
           ? {
-            ...module,
-            name: form.name.trim(),
-            teacher: form.teacher.trim(),
-            description: form.description.trim(),
-            locked: form.locked,
-            allowRetake: !form.locked,
-            accessCode: form.accessCode.trim().toUpperCase(),
-          }
+              ...module,
+              name: form.name.trim(),
+              teacher: form.teacher.trim(),
+              description: form.description.trim(),
+              locked: form.locked,
+              allowRetake: !form.locked,
+              accessCode: form.accessCode.trim().toUpperCase(),
+            }
           : module
       );
       setModules(updated);
@@ -1367,10 +1593,11 @@ function ModulesTab({
                   <button
                     type="button"
                     onClick={() => toggleLock(module)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${module.locked
-                      ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                      : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
-                      }`}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                      module.locked
+                        ? 'bg-red-100 text-red-700 hover:bg-red-200'
+                        : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
+                    }`}
                   >
                     {module.locked ? (
                       <>
@@ -2021,13 +2248,15 @@ function ResultView({
               return (
                 <div
                   key={question.id}
-                  className={`rounded-2xl border p-4 ${correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'
-                    }`}
+                  className={`rounded-2xl border p-4 ${
+                    correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'
+                  }`}
                 >
                   <div className="flex items-start gap-3">
                     <span
-                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'
-                        }`}
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${
+                        correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'
+                      }`}
                     >
                       {correct ? <Check size={14} /> : index + 1}
                     </span>
@@ -2037,8 +2266,9 @@ function ResultView({
                           {index + 1}. {question.prompt}
                         </p>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${correct ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
-                            }`}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                            correct ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
+                          }`}
                         >
                           {correct ? 'Correcta' : 'Incorrecta'}
                         </span>
