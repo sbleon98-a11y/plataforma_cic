@@ -73,6 +73,7 @@ type Module = {
   teacher: string;
   description: string;
   locked: boolean;
+  allowRetake: boolean;
   accessCode: string;
   questions: Question[];
 };
@@ -143,6 +144,7 @@ const defaultModules: Module[] = [
     teacher: 'Prof. Ing. Claudia Elena Vega López',
     description: 'Evaluación práctica y teórica sobre cuidado, diagnóstico y reparación de equipos de cómputo.',
     locked: false,
+    allowRetake: false,
     accessCode: '',
     questions: defaultQuestions,
   },
@@ -215,6 +217,7 @@ function toDbModule(m: Module) {
     teacher: m.teacher,
     description: m.description,
     locked: Boolean(m.locked),
+    allow_retake: Boolean(m.allowRetake),
     access_code: m.accessCode || '',
     questions: m.questions,
   };
@@ -227,6 +230,7 @@ function fromDbModule(r: Record<string, unknown>): Module {
     teacher: String(r.teacher ?? ''),
     description: String(r.description ?? ''),
     locked: Boolean(r.locked ?? false),
+    allowRetake: Boolean(r.allow_retake ?? false),
     accessCode: String(r.access_code ?? ''),
     questions: Array.isArray(r.questions) ? (r.questions as Question[]) : [],
   };
@@ -1210,6 +1214,7 @@ function ModulesTab({
         teacher: form.teacher.trim(),
         description: form.description.trim(),
         locked: form.locked,
+        allowRetake: !form.locked,
         accessCode: form.accessCode.trim().toUpperCase(),
         questions: [],
       };
@@ -1225,12 +1230,28 @@ function ModulesTab({
 
   async function toggleLock(module: Module) {
     if (!canEdit) return;
-    const updatedMod: Module = { ...module, locked: !module.locked };
+    const nextLocked = !module.locked;
+    const updatedMod: Module = { ...module, locked: nextLocked, allowRetake: !nextLocked };
     setModules((prev) => prev.map((m) => (m.id === module.id ? updatedMod : m)));
+
     if (supabase) {
-      await supabase.from('cic_modules').upsert(toDbModule(updatedMod));
+      const { error } = await supabase
+        .from('cic_modules')
+        .update({ locked: nextLocked, allow_retake: !nextLocked })
+        .eq('id', module.id);
+
+      if (error) {
+        console.error('Error al actualizar estado del módulo:', error);
+        onNotice(`No se pudo guardar en Supabase: ${error.message}`);
+        return;
+      }
     }
-    onNotice(updatedMod.locked ? `Candado activado: "${module.name}" bloqueado.` : `Candado abierto: "${module.name}" disponible para los alumnos.`);
+
+    onNotice(
+      nextLocked
+        ? `Examen bloqueado: "${module.name}" cerrado para todos los alumnos.`
+        : `Examen habilitado: "${module.name}" abierto (permite contestar y reintentar).`
+    );
   }
 
   function editModule(module: Module) {
@@ -1347,24 +1368,24 @@ function ModulesTab({
                 <button
                   type="button"
                   onClick={() => toggleLock(module)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${module.locked
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${module.locked
                       ? 'bg-red-100 text-red-700 hover:bg-red-200'
                       : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
                     }`}
                 >
                   {module.locked ? (
                     <>
-                      <Lock size={13} /> Bloqueado (Clic para abrir)
+                      <Lock size={14} /> Bloqueado (Clic para habilitar)
                     </>
                   ) : (
                     <>
-                      <Unlock size={13} /> Abierto (Clic para bloquear)
+                      <Unlock size={14} /> Habilitado (Clic para bloquear)
                     </>
                   )}
                 </button>
               ) : (
                 <span className={`soft-badge ${module.locked ? 'warning' : 'success'}`}>
-                  {module.locked ? 'Bloqueado' : 'Abierto'}
+                  {module.locked ? 'Bloqueado' : 'Habilitado'}
                 </span>
               )}
             </div>
