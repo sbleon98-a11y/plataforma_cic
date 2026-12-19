@@ -721,6 +721,10 @@ function App() {
               setStaffUsers={setStaffUsers}
               refreshingGrades={refreshingData}
               onRefreshGrades={() => refreshFromCloud(true)}
+              onViewExam={(gradeId) => {
+                setActiveGradeId(gradeId);
+                go('result');
+              }}
               onNotice={showNotice}
             />
           )}
@@ -732,7 +736,8 @@ function App() {
               grade={activeGrade}
               module={modules.find((module) => module.id === activeGrade.moduleId)}
               viewsUsed={resultViews[activeGrade.id] || 1}
-              onBack={() => go('student-dashboard')}
+              isTeacher={session?.kind === 'teacher'}
+              onBack={() => go(session?.kind === 'teacher' ? 'teacher' : 'student-dashboard')}
             />
           )}
         </div>
@@ -1182,6 +1187,7 @@ function TeacherWorkspace({
   setStaffUsers,
   refreshingGrades,
   onRefreshGrades,
+  onViewExam,
   onNotice,
 }: {
   admin: StaffUser;
@@ -1196,6 +1202,7 @@ function TeacherWorkspace({
   setStaffUsers: React.Dispatch<React.SetStateAction<StaffUser[]>>;
   refreshingGrades: boolean;
   onRefreshGrades: () => void;
+  onViewExam: (gradeId: string) => void;
   onNotice: (message: string) => void;
 }) {
   const p = admin.permissions;
@@ -1226,7 +1233,16 @@ function TeacherWorkspace({
       {activeTab === 'students' && p.canManageStudents && <StudentsTab students={students} setStudents={setStudents} onNotice={onNotice} />}
       {activeTab === 'modules' && p.canViewModules && <ModulesTab modules={modules} setModules={setModules} canEdit={p.canEditModules} onNotice={onNotice} />}
       {activeTab === 'questions' && p.canManageQuestions && <QuestionsTab modules={modules} setModules={setModules} onNotice={onNotice} />}
-      {activeTab === 'grades' && p.canViewGrades && <GradesTab modules={modules} grades={grades} students={students} refreshing={refreshingGrades} onRefresh={onRefreshGrades} />}
+      {activeTab === 'grades' && p.canViewGrades && (
+        <GradesTab
+          modules={modules}
+          grades={grades}
+          students={students}
+          refreshing={refreshingGrades}
+          onRefresh={onRefreshGrades}
+          onViewExam={onViewExam}
+        />
+      )}
       {activeTab === 'staff' && p.canManageStaff && <StaffTab currentAdminId={admin.id} staffUsers={staffUsers} setStaffUsers={setStaffUsers} onNotice={onNotice} />}
     </section>
   );
@@ -1936,12 +1952,14 @@ function GradesTab({
   students,
   refreshing,
   onRefresh,
+  onViewExam,
 }: {
   modules: Module[];
   grades: Grade[];
   students: Student[];
   refreshing: boolean;
   onRefresh: () => void;
+  onViewExam: (gradeId: string) => void;
 }) {
   const [moduleFilter, setModuleFilter] = useState('all');
   const [shiftFilter, setShiftFilter] = useState('all');
@@ -2012,6 +2030,7 @@ function GradesTab({
                 <th>Calificación</th>
                 <th>Fecha</th>
                 <th>Estado</th>
+                <th>Revisión</th>
               </tr>
             </thead>
             <tbody>
@@ -2036,6 +2055,16 @@ function GradesTab({
                     <td className="whitespace-nowrap text-xs text-slate-500">{new Date(grade.submittedAt).toLocaleDateString('es-MX')}</td>
                     <td>
                       <span className={`soft-badge ${grade.score >= 60 ? 'success' : 'warning'}`}>{grade.score >= 60 ? 'Aprobado' : 'Reforzar'}</span>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => onViewExam(grade.id)}
+                        className="secondary-button px-3 py-1.5 text-xs"
+                        title="Revisar respuestas del alumno"
+                      >
+                        <Eye size={14} /> Ver examen
+                      </button>
                     </td>
                   </tr>
                 );
@@ -2179,11 +2208,13 @@ function ResultView({
   grade,
   module,
   viewsUsed,
+  isTeacher = false,
   onBack,
 }: {
   grade: Grade;
   module: Module | undefined;
   viewsUsed: number;
+  isTeacher?: boolean;
   onBack: () => void;
 }) {
   const answeredQuestions = module?.questions || [];
@@ -2191,9 +2222,15 @@ function ResultView({
 
   return (
     <section className="mx-auto max-w-5xl space-y-6">
-      <div className="rounded-2xl border border-[#0288D1]/20 bg-[#0288D1]/5 px-4 py-3 text-center text-xs font-bold text-[#01579B] print:hidden">
-        Visualización {viewsUsed} de {MAX_RESULT_VIEWS} permitidas ({remaining > 0 ? `te queda ${remaining} vista adicional desde tu panel` : 'última visualización disponible — descárgalo en PDF ahora'}).
-      </div>
+      {isTeacher ? (
+        <div className="rounded-2xl border border-[#4CAF50]/30 bg-[#4CAF50]/10 px-4 py-3 text-center text-xs font-bold text-[#2E7D32] print:hidden">
+          Modo revisión docente · Puedes consultar y descargar este examen sin límite de vistas.
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-[#0288D1]/20 bg-[#0288D1]/5 px-4 py-3 text-center text-xs font-bold text-[#01579B] print:hidden">
+          Visualización {viewsUsed} de {MAX_RESULT_VIEWS} permitidas ({remaining > 0 ? `te queda ${remaining} vista adicional desde tu panel` : 'última visualización disponible — descárgalo en PDF ahora'}).
+        </div>
+      )}
 
       <div id="printable-result" className="space-y-6">
         <div className="rounded-3xl bg-slate-950 p-7 text-white shadow-card sm:p-10">
@@ -2296,7 +2333,7 @@ function ResultView({
           Imprimir / Descargar examen PDF
         </button>
         <button type="button" className="secondary-button" onClick={onBack}>
-          Volver a mis módulos
+          {isTeacher ? 'Volver a calificaciones' : 'Volver a mis módulos'}
         </button>
       </div>
     </section>
