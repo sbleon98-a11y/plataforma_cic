@@ -419,7 +419,6 @@ function scoreQuestion(question: Question, answer: string | undefined, allAnswer
     const normalizedAnswer = normalize(answer);
     if (question.keywords.length === 0) return 0;
     const hits = question.keywords.filter((keyword) => normalizedAnswer.includes(normalize(keyword))).length;
-    // Se aprueba automáticamente si incluye al menos el 50% de las palabras clave
     return hits / question.keywords.length >= 0.5 ? 1 : 0;
   }
   return answer === question.correctAnswer ? 1 : 0;
@@ -636,10 +635,10 @@ function App() {
     if (!activeModule || !currentStudent) return;
     const score = activeModule.questions.length
       ? Math.round(
-        (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id]), 0) /
-          activeModule.questions.length) *
-        100
-      )
+          (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id], examAnswers), 0) /
+            activeModule.questions.length) *
+            100
+        )
       : 0;
 
     const previousGrade = grades.find((g) => g.studentId === currentStudent.id && g.moduleId === activeModule.id);
@@ -662,6 +661,44 @@ function App() {
     setResultViews((prev) => ({ ...prev, [grade.id]: 1 }));
     setActiveGradeId(grade.id);
     go('result');
+  }
+
+  async function saveManualReview(gradeId: string, updatedAnswers: Record<string, string>, newScore: number) {
+    const reviewedAnswers: Record<string, string> = {
+      ...updatedAnswers,
+      __teacher_reviewed: new Date().toISOString(),
+      __student_notified: 'false',
+    };
+
+    setGrades((current) =>
+      current.map((g) => (g.id === gradeId ? { ...g, score: newScore, answers: reviewedAnswers } : g))
+    );
+
+    if (supabase) {
+      await supabase
+        .from('cic_grades')
+        .update({ score: newScore, answers: reviewedAnswers })
+        .eq('id', gradeId);
+    }
+
+    showNotice(`Revisión guardada (${newScore}/100). Se notificará al alumno cuando ingrese.`);
+  }
+
+  async function dismissReviewNotification(gradeId: string) {
+    const target = grades.find((g) => g.id === gradeId);
+    if (!target) return;
+    const updatedAnswers: Record<string, string> = {
+      ...target.answers,
+      __student_notified: 'true',
+    };
+
+    setGrades((current) =>
+      current.map((g) => (g.id === gradeId ? { ...g, answers: updatedAnswers } : g))
+    );
+
+    if (supabase) {
+      await supabase.from('cic_grades').update({ answers: updatedAnswers }).eq('id', gradeId);
+    }
   }
 
   return (
@@ -700,6 +737,7 @@ function App() {
               onRefresh={() => refreshFromCloud(true)}
               onStart={beginExam}
               onViewResult={openResultWithLimit}
+              onDismissNotification={dismissReviewNotification}
             />
           )}
           {view === 'teacher-login' && (
@@ -743,6 +781,7 @@ function App() {
               module={modules.find((module) => module.id === activeGrade.moduleId)}
               viewsUsed={resultViews[activeGrade.id] || 1}
               isTeacher={session?.kind === 'teacher'}
+              onSaveReview={saveManualReview}
               onBack={() => go(session?.kind === 'teacher' ? 'teacher' : 'student-dashboard')}
             />
           )}
@@ -818,8 +857,9 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
         <div>
           <button
             onClick={() => onNavigate('home')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-extrabold transition ${isHome ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-              }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-extrabold transition ${
+              isHome ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+            }`}
           >
             <HomeIcon size={20} className={isHome ? 'text-white' : 'text-[#EA580C]'} />
             <span>Inicio</span>
@@ -830,8 +870,9 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
           <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">PORTAL DEL ALUMNO</p>
           <button
             onClick={() => onNavigate('student-login')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${isStudent ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-              }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${
+              isStudent ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+            }`}
           >
             <GraduationCap size={20} className={isStudent ? 'text-white' : 'text-[#38BDF8]'} />
             <span>Acceso de Alumnos</span>
@@ -842,8 +883,9 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
           <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">ADMINISTRACIÓN</p>
           <button
             onClick={() => onNavigate('teacher-login')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${isTeacher ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-              }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${
+              isTeacher ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+            }`}
           >
             <Settings size={20} className={isTeacher ? 'text-white' : 'text-[#F59E0B]'} />
             <span>Configuración / Docente</span>
@@ -1018,6 +1060,7 @@ function StudentDashboard({
   onRefresh,
   onStart,
   onViewResult,
+  onDismissNotification,
 }: {
   student: Student;
   modules: Module[];
@@ -1027,6 +1070,7 @@ function StudentDashboard({
   onRefresh: () => void;
   onStart: (moduleId: string, enteredCode?: string) => Promise<string | null>;
   onViewResult: (gradeId: string) => void;
+  onDismissNotification: (gradeId: string) => void;
 }) {
   const [codeInputs, setCodeInputs] = useState<Record<string, string>>({});
   const [startErrors, setStartErrors] = useState<Record<string, string>>({});
@@ -1053,6 +1097,32 @@ function StudentDashboard({
           <span><b className="text-white">Turno:</b> {student.shift}</span>
         </div>
       </div>
+
+      {grades
+        .filter((g) => g.studentId === student.id && g.answers.__teacher_reviewed && g.answers.__student_notified !== 'true')
+        .map((g) => (
+          <div
+            key={`notif-${g.id}`}
+            className="flex flex-col gap-3 rounded-2xl border-2 border-[#FBC02D] bg-[#FFFBEB] p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#92400E]">
+                ¡Calificación actualizada por tu docente!
+              </p>
+              <p className="mt-1 text-sm font-bold text-slate-800">
+                Tu examen de <span className="text-[#01579B]">{g.moduleName}</span> fue revisado manualmente. Tu nueva calificación es{' '}
+                <span className="rounded-md bg-[#4CAF50]/20 px-2 py-0.5 text-[#2E7D32]">{g.score}/100</span>.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onDismissNotification(g.id)}
+              className="secondary-button shrink-0 border-[#FBC02D] bg-white px-4 py-2 text-xs text-[#92400E] hover:bg-[#FEF3C7]"
+            >
+              <Check size={14} /> Entendido
+            </button>
+          </div>
+        ))}
 
       <div>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
@@ -1489,14 +1559,14 @@ function ModulesTab({
       const updated = modules.map((module) =>
         module.id === editingId
           ? {
-            ...module,
-            name: form.name.trim(),
-            teacher: form.teacher.trim(),
-            description: form.description.trim(),
-            locked: form.locked,
-            allowRetake: !form.locked,
-            accessCode: form.accessCode.trim().toUpperCase(),
-          }
+              ...module,
+              name: form.name.trim(),
+              teacher: form.teacher.trim(),
+              description: form.description.trim(),
+              locked: form.locked,
+              allowRetake: !form.locked,
+              accessCode: form.accessCode.trim().toUpperCase(),
+            }
           : module
       );
       setModules(updated);
@@ -1612,10 +1682,11 @@ function ModulesTab({
                   <button
                     type="button"
                     onClick={() => toggleLock(module)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${module.locked
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                      module.locked
                         ? 'bg-red-100 text-red-700 hover:bg-red-200'
                         : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
-                      }`}
+                    }`}
                   >
                     {module.locked ? (
                       <>
@@ -2211,22 +2282,68 @@ function ResultView({
   module,
   viewsUsed,
   isTeacher = false,
+  onSaveReview,
   onBack,
 }: {
   grade: Grade;
   module: Module | undefined;
   viewsUsed: number;
   isTeacher?: boolean;
+  onSaveReview?: (gradeId: string, updatedAnswers: Record<string, string>, newScore: number) => Promise<void>;
   onBack: () => void;
 }) {
   const answeredQuestions = module?.questions || [];
   const remaining = Math.max(0, MAX_RESULT_VIEWS - viewsUsed);
+  const [draftAnswers, setDraftAnswers] = useState<Record<string, string>>(grade.answers);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setDraftAnswers(grade.answers);
+  }, [grade.id, grade.answers]);
+
+  const currentAnswers = isTeacher ? draftAnswers : grade.answers;
+  const computedScore = answeredQuestions.length
+    ? Math.round(
+        (answeredQuestions.reduce((total, question) => total + scoreQuestion(question, currentAnswers[question.id], currentAnswers), 0) /
+          answeredQuestions.length) *
+          100
+      )
+    : grade.score;
+
+  const hasChanges = isTeacher && computedScore !== grade.score;
+
+  function setManualStatus(questionId: string, isCorrect: boolean) {
+    setDraftAnswers((prev) => ({
+      ...prev,
+      [`__override_${questionId}`]: isCorrect ? '1' : '0',
+    }));
+  }
+
+  async function handleSave() {
+    if (!onSaveReview) return;
+    setSaving(true);
+    await onSaveReview(grade.id, draftAnswers, computedScore);
+    setSaving(false);
+  }
 
   return (
     <section className="mx-auto max-w-5xl space-y-6">
       {isTeacher ? (
-        <div className="rounded-2xl border border-[#4CAF50]/30 bg-[#4CAF50]/10 px-4 py-3 text-center text-xs font-bold text-[#2E7D32] print:hidden">
-          Modo revisión docente · Puedes consultar y descargar este examen sin límite de vistas.
+        <div className="flex flex-col gap-3 rounded-2xl border border-[#4CAF50]/30 bg-[#4CAF50]/10 px-4 py-3 text-xs font-bold text-[#2E7D32] sm:flex-row sm:items-center sm:justify-between print:hidden">
+          <span>
+            Modo revisión docente · Puedes marcar preguntas como Correctas o Incorrectas para recalcular la calificación.
+          </span>
+          {onSaveReview && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSave}
+              className="primary-button shrink-0 px-4 py-2 text-xs"
+            >
+              <Save size={14} />
+              {saving ? 'Guardando...' : hasChanges ? `Guardar (${computedScore}/100) y notificar` : 'Guardar revisión y notificar'}
+            </button>
+          )}
         </div>
       ) : (
         <div className="rounded-2xl border border-[#0288D1]/20 bg-[#0288D1]/5 px-4 py-3 text-center text-xs font-bold text-[#01579B] print:hidden">
@@ -2244,9 +2361,11 @@ function ResultView({
               <p className="mt-2 text-sm text-slate-300">Colegio Iberoamericano en Computación · Campus Zimapán</p>
             </div>
             <div className="sm:text-right">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Calificación final</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                {hasChanges ? 'Calificación recalculada' : 'Calificación final'}
+              </p>
               <p className="text-6xl font-extrabold text-[#FBC02D]">
-                {grade.score}
+                {computedScore}
                 <span className="text-2xl text-white/50">/100</span>
               </p>
             </div>
@@ -2271,8 +2390,9 @@ function ResultView({
 
           <div className="space-y-3">
             {answeredQuestions.map((question, index) => {
-              const answer = grade.answers[question.id] || 'Sin respuesta';
-              const correct = scoreQuestion(question, grade.answers[question.id]) === 1;
+              const answer = currentAnswers[question.id] || 'Sin respuesta';
+              const correct = scoreQuestion(question, currentAnswers[question.id], currentAnswers) === 1;
+              const isOverridden = currentAnswers[`__override_${question.id}`] !== undefined;
               const answerLabel =
                 question.type === 'multiple' || question.type === 'matching'
                   ? question.options[Number(answer)] || answer
@@ -2287,34 +2407,66 @@ function ResultView({
               return (
                 <div
                   key={question.id}
-                  className={`rounded-2xl border p-4 ${correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'
-                    }`}
+                  className={`rounded-2xl border p-4 ${
+                    correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'
+                  }`}
                 >
                   <div className="flex items-start gap-3">
                     <span
-                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'
-                        }`}
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${
+                        correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'
+                      }`}
                     >
                       {correct ? <Check size={14} /> : index + 1}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-bold text-slate-900">
                           {index + 1}. {question.prompt}
                         </p>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${correct ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                              correct ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
                             }`}
-                        >
-                          {correct ? 'Correcta' : 'Incorrecta'}
-                        </span>
+                          >
+                            {correct ? 'Correcta' : 'Incorrecta'}
+                            {isOverridden ? ' (Revisada por docente)' : ''}
+                          </span>
+                          {isTeacher && (
+                            <div className="flex gap-1 print:hidden">
+                              <button
+                                type="button"
+                                onClick={() => setManualStatus(question.id, true)}
+                                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                                  correct
+                                    ? 'bg-[#4CAF50] text-white'
+                                    : 'border border-[#4CAF50]/40 bg-white text-[#2E7D32] hover:bg-[#4CAF50]/10'
+                                }`}
+                              >
+                                Marcar correcta
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setManualStatus(question.id, false)}
+                                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                                  !correct
+                                    ? 'bg-[#E65100] text-white'
+                                    : 'border border-[#E65100]/40 bg-white text-[#E65100] hover:bg-[#E65100]/10'
+                                }`}
+                              >
+                                Marcar incorrecta
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
                       <p className="mt-2 text-sm text-slate-700">
-                        <b>Tu respuesta:</b> {answerLabel}
+                        <b>Respuesta del alumno:</b> {answerLabel}
                       </p>
-                      {!correct && (
+                      {!correct && expectedLabel && (
                         <p className="mt-1 text-xs font-semibold text-[#E65100]">
-                          <b>Respuesta correcta:</b> {expectedLabel}
+                          <b>Respuesta esperada / palabras clave:</b> {expectedLabel}
                         </p>
                       )}
                     </div>
@@ -2327,9 +2479,15 @@ function ResultView({
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-3 print:hidden">
-        <button type="button" className="primary-button" onClick={() => window.print()}>
+        {isTeacher && onSaveReview && (
+          <button type="button" className="primary-button" disabled={saving} onClick={handleSave}>
+            <Save size={17} />
+            {saving ? 'Guardando...' : `Guardar revisión (${computedScore}/100) y notificar`}
+          </button>
+        )}
+        <button type="button" className="secondary-button" onClick={() => window.print()}>
           <FileText size={17} />
-          Imprimir / Descargar examen PDF
+          Imprimir / Descargar PDF
         </button>
         <button type="button" className="secondary-button" onClick={onBack}>
           {isTeacher ? 'Volver a calificaciones' : 'Volver a mis módulos'}
