@@ -417,9 +417,7 @@ function scoreQuestion(question: Question, answer: string | undefined, allAnswer
   if (!answer) return 0;
   if (question.type === 'open') {
     const normalizedAnswer = normalize(answer);
-    if (question.keywords.length === 0) return 0;
-    const hits = question.keywords.filter((keyword) => normalizedAnswer.includes(normalize(keyword))).length;
-    return hits / question.keywords.length >= 0.5 ? 1 : 0;
+    return question.keywords.some((keyword) => normalizedAnswer.includes(normalize(keyword))) ? 1 : 0;
   }
   return answer === question.correctAnswer ? 1 : 0;
 }
