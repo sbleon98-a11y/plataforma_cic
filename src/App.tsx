@@ -410,11 +410,17 @@ function questionTypeLabel(type: QuestionType): string {
   return { multiple: 'Opción múltiple', matching: 'Relación de columnas', ordering: 'Ordenamiento', open: 'Pregunta abierta' }[type];
 }
 
-function scoreQuestion(question: Question, answer: string | undefined): number {
+function scoreQuestion(question: Question, answer: string | undefined, allAnswers?: Record<string, string>): number {
+  if (allAnswers && allAnswers[`__override_${question.id}`] !== undefined) {
+    return allAnswers[`__override_${question.id}`] === '1' ? 1 : 0;
+  }
   if (!answer) return 0;
   if (question.type === 'open') {
     const normalizedAnswer = normalize(answer);
-    return question.keywords.some((keyword) => normalizedAnswer.includes(normalize(keyword))) ? 1 : 0;
+    if (question.keywords.length === 0) return 0;
+    const hits = question.keywords.filter((keyword) => normalizedAnswer.includes(normalize(keyword))).length;
+    // Se aprueba automáticamente si incluye al menos el 50% de las palabras clave
+    return hits / question.keywords.length >= 0.5 ? 1 : 0;
   }
   return answer === question.correctAnswer ? 1 : 0;
 }
@@ -630,10 +636,10 @@ function App() {
     if (!activeModule || !currentStudent) return;
     const score = activeModule.questions.length
       ? Math.round(
-          (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id]), 0) /
-            activeModule.questions.length) *
-            100
-        )
+        (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id]), 0) /
+          activeModule.questions.length) *
+        100
+      )
       : 0;
 
     const previousGrade = grades.find((g) => g.studentId === currentStudent.id && g.moduleId === activeModule.id);
@@ -812,9 +818,8 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
         <div>
           <button
             onClick={() => onNavigate('home')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-extrabold transition ${
-              isHome ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-            }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-extrabold transition ${isHome ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+              }`}
           >
             <HomeIcon size={20} className={isHome ? 'text-white' : 'text-[#EA580C]'} />
             <span>Inicio</span>
@@ -825,9 +830,8 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
           <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">PORTAL DEL ALUMNO</p>
           <button
             onClick={() => onNavigate('student-login')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${
-              isStudent ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-            }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${isStudent ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+              }`}
           >
             <GraduationCap size={20} className={isStudent ? 'text-white' : 'text-[#38BDF8]'} />
             <span>Acceso de Alumnos</span>
@@ -838,9 +842,8 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
           <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">ADMINISTRACIÓN</p>
           <button
             onClick={() => onNavigate('teacher-login')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${
-              isTeacher ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-            }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${isTeacher ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+              }`}
           >
             <Settings size={20} className={isTeacher ? 'text-white' : 'text-[#F59E0B]'} />
             <span>Configuración / Docente</span>
@@ -1486,14 +1489,14 @@ function ModulesTab({
       const updated = modules.map((module) =>
         module.id === editingId
           ? {
-              ...module,
-              name: form.name.trim(),
-              teacher: form.teacher.trim(),
-              description: form.description.trim(),
-              locked: form.locked,
-              allowRetake: !form.locked,
-              accessCode: form.accessCode.trim().toUpperCase(),
-            }
+            ...module,
+            name: form.name.trim(),
+            teacher: form.teacher.trim(),
+            description: form.description.trim(),
+            locked: form.locked,
+            allowRetake: !form.locked,
+            accessCode: form.accessCode.trim().toUpperCase(),
+          }
           : module
       );
       setModules(updated);
@@ -1609,11 +1612,10 @@ function ModulesTab({
                   <button
                     type="button"
                     onClick={() => toggleLock(module)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-                      module.locked
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${module.locked
                         ? 'bg-red-100 text-red-700 hover:bg-red-200'
                         : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
-                    }`}
+                      }`}
                   >
                     {module.locked ? (
                       <>
@@ -2285,15 +2287,13 @@ function ResultView({
               return (
                 <div
                   key={question.id}
-                  className={`rounded-2xl border p-4 ${
-                    correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'
-                  }`}
+                  className={`rounded-2xl border p-4 ${correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'
+                    }`}
                 >
                   <div className="flex items-start gap-3">
                     <span
-                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${
-                        correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'
-                      }`}
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'
+                        }`}
                     >
                       {correct ? <Check size={14} /> : index + 1}
                     </span>
@@ -2303,9 +2303,8 @@ function ResultView({
                           {index + 1}. {question.prompt}
                         </p>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
-                            correct ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
-                          }`}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${correct ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
+                            }`}
                         >
                           {correct ? 'Correcta' : 'Incorrecta'}
                         </span>
