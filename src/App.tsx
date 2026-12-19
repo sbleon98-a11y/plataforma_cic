@@ -94,7 +94,7 @@ type StudentForm = { fullName: string; credential: string; shift: Shift };
 type QuestionForm = { type: QuestionType; prompt: string; image: string; options: string; correctAnswer: string; keywords: string };
 
 const SHIFTS: Shift[] = ['Sábado Matutino', 'Sábado Vespertino', 'Domingo Matutino', 'Domingo Vespertino'];
-const MAX_RESULT_VIEWS = 2;
+const MAX_RESULT_VIEWS = 10;
 const STORAGE_KEYS = {
   students: 'cic_students',
   modules: 'cic_modules',
