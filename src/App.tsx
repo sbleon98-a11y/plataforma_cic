@@ -623,7 +623,7 @@ function App() {
   function openResultWithLimit(gradeId: string) {
     const used = resultViews[gradeId] || 0;
     if (used >= MAX_RESULT_VIEWS) {
-      showNotice('Ya utilizaste tus 2 oportunidades para visualizar las respuestas de este examen.');
+      showNotice('Ya utilizaste tus 10 oportunidades para visualizar las respuestas de este examen.');
       return;
     }
     setResultViews((prev) => ({ ...prev, [gradeId]: used + 1 }));
@@ -1205,11 +1205,12 @@ function StudentDashboard({
                             onClick={() => onViewResult(latest.id)}
                             className="secondary-button px-3 py-1.5 text-xs"
                           >
-                            <Eye size={14} /> Ver comprobante ({remainingViews}/{MAX_RESULT_VIEWS})
+                            <Eye size={14} /> Ver comprobante ({usedViews}/{MAX_RESULT_VIEWS})
+                            {/* <Eye size={14} /> Ver comprobante ({remainingViews}/{MAX_RESULT_VIEWS}) */}
                           </button>
                         ) : (
                           <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-500">
-                            Comprobante visto (2/2)
+                            Comprobante visto (10/10)
                           </span>
                         )}
                         {!module.locked && (
