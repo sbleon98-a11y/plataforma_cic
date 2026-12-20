@@ -2265,7 +2265,7 @@ function GradesTab({
   const [shiftFilter, setShiftFilter] = useState('all');
   const [manualOpen, setManualOpen] = useState(false);
   const [mStudentId, setMStudentId] = useState('');
-  const [mModuleName, setMModuleName] = useState('');
+  const [mModuleId, setMModuleId] = useState('');
   const [mTeorico, setMTeorico] = useState('');
   const [mPractico, setMPractico] = useState('');
   const [mFinal, setMFinal] = useState('');
@@ -2273,8 +2273,9 @@ function GradesTab({
   async function saveManualGrade(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const student = students.find((s) => s.id === mStudentId);
-    if (!student || !mModuleName.trim() || !mFinal.trim()) {
-      onNotice('Selecciona un alumno, escribe el módulo y la calificación final.');
+    const selectedModule = modules.find((m) => m.id === mModuleId);
+    if (!student || !selectedModule || !mFinal.trim()) {
+      onNotice('Selecciona un alumno, un módulo y escribe la calificación final.');
       return;
     }
 
@@ -2291,8 +2292,8 @@ function GradesTab({
       studentId: student.id,
       studentName: student.fullName,
       credential: student.credential,
-      moduleId: `manual-${normalize(mModuleName).replace(/[^a-z0-9]/g, '-')}`,
-      moduleName: mModuleName.trim(),
+      moduleId: selectedModule.id,
+      moduleName: selectedModule.name,
       score: scoreForStatus,
       answers: {
         __manual_entry: 'true',
@@ -2312,7 +2313,7 @@ function GradesTab({
 
     setManualOpen(false);
     setMStudentId('');
-    setMModuleName('');
+    setMModuleId('');
     setMTeorico('');
     setMPractico('');
     setMFinal('');
@@ -2479,13 +2480,19 @@ function GradesTab({
           </div>
           <div>
             <label className="field-label" htmlFor="manual-module">Módulo</label>
-            <input
+            <select
               id="manual-module"
               className="field-input"
-              value={mModuleName}
-              onChange={(e) => setMModuleName(e.target.value)}
-              placeholder="Ej. Mantenimiento, Internet, Excel..."
-            />
+              value={mModuleId}
+              onChange={(e) => setMModuleId(e.target.value)}
+            >
+              <option value="">Selecciona un módulo</option>
+              {modules.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
