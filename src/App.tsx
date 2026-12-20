@@ -55,6 +55,9 @@ type Student = {
   shift: Shift;
   username: string;
   password: string;
+  status?: 'activo' | 'baja';
+  dropDate?: string;
+  dropNotes?: string;
 };
 
 type Question = {
@@ -423,7 +426,17 @@ function scoreQuestion(question: Question, answer: string | undefined, allAnswer
 }
 
 function toDbStudent(s: Student) {
-  return { id: s.id, full_name: s.fullName, credential: s.credential, shift: s.shift, username: s.username, password: s.password };
+  return {
+    id: s.id,
+    full_name: s.fullName,
+    credential: s.credential,
+    shift: s.shift,
+    username: s.username,
+    password: s.password,
+    status: s.status || 'activo',
+    drop_date: s.dropDate || null,
+    drop_notes: s.dropNotes || null,
+  };
 }
 
 function fromDbStudent(r: Record<string, unknown>): Student {
@@ -434,6 +447,9 @@ function fromDbStudent(r: Record<string, unknown>): Student {
     shift: (r.shift as Shift) || SHIFTS[0],
     username: String(r.username ?? ''),
     password: String(r.password ?? ''),
+    status: (r.status as 'activo' | 'baja') || 'activo',
+    dropDate: r.drop_date ? String(r.drop_date) : undefined,
+    dropNotes: r.drop_notes ? String(r.drop_notes) : undefined,
   };
 }
 
@@ -633,10 +649,10 @@ function App() {
     if (!activeModule || !currentStudent) return;
     const score = activeModule.questions.length
       ? Math.round(
-          (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id], examAnswers), 0) /
-            activeModule.questions.length) *
-            100
-        )
+        (activeModule.questions.reduce((total, question) => total + scoreQuestion(question, examAnswers[question.id], examAnswers), 0) /
+          activeModule.questions.length) *
+        100
+      )
       : 0;
 
     const previousGrade = grades.find((g) => g.studentId === currentStudent.id && g.moduleId === activeModule.id);
@@ -855,9 +871,8 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
         <div>
           <button
             onClick={() => onNavigate('home')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-extrabold transition ${
-              isHome ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-            }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-extrabold transition ${isHome ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+              }`}
           >
             <HomeIcon size={20} className={isHome ? 'text-white' : 'text-[#EA580C]'} />
             <span>Inicio</span>
@@ -868,9 +883,8 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
           <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">PORTAL DEL ALUMNO</p>
           <button
             onClick={() => onNavigate('student-login')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${
-              isStudent ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-            }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${isStudent ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+              }`}
           >
             <GraduationCap size={20} className={isStudent ? 'text-white' : 'text-[#38BDF8]'} />
             <span>Acceso de Alumnos</span>
@@ -881,9 +895,8 @@ function Sidebar({ open, currentView, onClose, onNavigate }: { open: boolean; cu
           <p className="mb-2 px-4 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">ADMINISTRACIÓN</p>
           <button
             onClick={() => onNavigate('teacher-login')}
-            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${
-              isTeacher ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
-            }`}
+            className={`flex w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-sm font-bold transition ${isTeacher ? 'bg-[#EA580C] text-white shadow-lg shadow-[#EA580C]/25' : 'text-slate-200 hover:bg-white/5 hover:text-white'
+              }`}
           >
             <Settings size={20} className={isTeacher ? 'text-white' : 'text-[#F59E0B]'} />
             <span>Configuración / Docente</span>
@@ -998,6 +1011,11 @@ function StudentLogin({ students, onLogin }: { students: Student[]; onLogin: (st
 
     if (!student) {
       setError('Usuario o contraseña incorrectos. Solicita tus accesos al docente.');
+      return;
+    }
+
+    if (student.status === 'baja') {
+      setError('Esta cuenta se encuentra dada de baja. Acude a control escolar para más información.');
       return;
     }
     onLogin(student);
@@ -1326,6 +1344,17 @@ function StudentsTab({ students, setStudents, onNotice }: { students: Student[];
   const [form, setForm] = useState<StudentForm>(emptyForm);
   const [generated, setGenerated] = useState<{ username: string; password: string } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'activo' | 'baja'>('all');
+  const [dropTarget, setDropTarget] = useState<Student | null>(null);
+  const [dropDate, setDropDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dropNotes, setDropNotes] = useState('');
+
+  const filteredStudents = students.filter((s) => {
+    const isDropped = s.status === 'baja';
+    if (statusFilter === 'activo') return !isDropped;
+    if (statusFilter === 'baja') return isDropped;
+    return true;
+  });
 
   function openNew() {
     setEditingId(null);
@@ -1362,12 +1391,22 @@ function StudentsTab({ students, setStudents, onNotice }: { students: Student[];
       onNotice('Primero genera los accesos del alumno.');
       return;
     }
-    let targetStudent: Student;
+    const existing = editingId ? students.find((s) => s.id === editingId) : undefined;
+    const targetStudent: Student = {
+      id: editingId || uid('student'),
+      fullName: form.fullName.trim(),
+      credential: form.credential.trim().toUpperCase(),
+      shift: form.shift,
+      username: generated.username,
+      password: generated.password,
+      status: existing?.status || 'activo',
+      dropDate: existing?.dropDate,
+      dropNotes: existing?.dropNotes,
+    };
+
     if (editingId) {
-      targetStudent = { id: editingId, fullName: form.fullName.trim(), credential: form.credential.trim().toUpperCase(), shift: form.shift, username: generated.username, password: generated.password };
       setStudents((current) => current.map((student) => (student.id === editingId ? targetStudent : student)));
     } else {
-      targetStudent = { id: uid('student'), fullName: form.fullName.trim(), credential: form.credential.trim().toUpperCase(), shift: form.shift, username: generated.username, password: generated.password };
       setStudents((current) => [...current, targetStudent]);
     }
     if (supabase) {
@@ -1393,6 +1432,39 @@ function StudentsTab({ students, setStudents, onNotice }: { students: Student[];
     onNotice('Contraseña regenerada correctamente.');
   }
 
+  async function confirmDropStudent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!dropTarget) return;
+    const updated: Student = {
+      ...dropTarget,
+      status: 'baja',
+      dropDate,
+      dropNotes: dropNotes.trim(),
+    };
+    setStudents((current) => current.map((s) => (s.id === updated.id ? updated : s)));
+    if (supabase) {
+      await supabase
+        .from('cic_students')
+        .update({ status: 'baja', drop_date: updated.dropDate, drop_notes: updated.dropNotes })
+        .eq('id', updated.id);
+    }
+    setDropTarget(null);
+    setDropNotes('');
+    onNotice(`Alumno "${updated.fullName}" dado de baja. Su historial se conservó.`);
+  }
+
+  async function reactivateStudent(student: Student) {
+    const updated: Student = { ...student, status: 'activo', dropDate: undefined, dropNotes: undefined };
+    setStudents((current) => current.map((s) => (s.id === student.id ? updated : s)));
+    if (supabase) {
+      await supabase
+        .from('cic_students')
+        .update({ status: 'activo', drop_date: null, drop_notes: null })
+        .eq('id', student.id);
+    }
+    onNotice(`Alumno "${student.fullName}" reactivado.`);
+  }
+
   async function deleteStudent(studentId: string) {
     setStudents((current) => current.filter((student) => student.id !== studentId));
     if (supabase) {
@@ -1410,15 +1482,26 @@ function StudentsTab({ students, setStudents, onNotice }: { students: Student[];
               <p className="eyebrow">Roster oficial</p>
               <h2 className="section-subtitle">Alumnos registrados</h2>
             </div>
-            <span className="count-pill">{students.length}</span>
+            <span className="count-pill">{filteredStudents.length}</span>
           </div>
-          <button type="button" onClick={openNew} className="primary-button px-4 py-2.5 text-sm">
-            <UserPlus size={16} /> Nuevo alumno
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              className="field-input w-auto py-2 text-xs font-bold"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as 'all' | 'activo' | 'baja')}
+            >
+              <option value="all">Todos ({students.length})</option>
+              <option value="activo">Activos ({students.filter((s) => s.status !== 'baja').length})</option>
+              <option value="baja">Bajas ({students.filter((s) => s.status === 'baja').length})</option>
+            </select>
+            <button type="button" onClick={openNew} className="primary-button px-4 py-2.5 text-sm">
+              <UserPlus size={16} /> Nuevo alumno
+            </button>
+          </div>
         </div>
 
-        {students.length === 0 ? (
-          <EmptyState icon={<Users size={25} />} title="Sin alumnos registrados" description="Presiona «Nuevo alumno» para crear la primera cuenta." />
+        {filteredStudents.length === 0 ? (
+          <EmptyState icon={<Users size={25} />} title="Sin alumnos en esta vista" description="Cambia el filtro o presiona «Nuevo alumno» para registrar uno." />
         ) : (
           <div className="responsive-table">
             <table>
@@ -1427,37 +1510,80 @@ function StudentsTab({ students, setStudents, onNotice }: { students: Student[];
                   <th>Alumno</th>
                   <th>Credencial</th>
                   <th>Turno</th>
+                  <th>Estado</th>
                   <th>Accesos</th>
                   <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                {students.map((student) => (
-                  <tr key={student.id}>
-                    <td>
-                      <p className="font-bold text-slate-900">{student.fullName}</p>
-                      <p className="text-xs text-slate-500">{student.username}</p>
-                    </td>
-                    <td className="font-mono text-xs font-bold text-[#01579B]">{student.credential}</td>
-                    <td>
-                      <span className="soft-badge">{student.shift}</span>
-                    </td>
-                    <td className="font-mono text-xs">{student.password}</td>
-                    <td>
-                      <div className="flex gap-1.5">
-                        <button className="mini-button" title="Editar datos" onClick={() => editStudent(student)}>
-                          <Pencil size={14} />
-                        </button>
-                        <button className="mini-button" title="Regenerar contraseña" onClick={() => regeneratePassword(student.id)}>
-                          <RefreshCw size={14} />
-                        </button>
-                        <button className="mini-button danger" title="Eliminar" onClick={() => deleteStudent(student.id)}>
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {filteredStudents.map((student) => {
+                  const isDropped = student.status === 'baja';
+                  return (
+                    <tr key={student.id} className={isDropped ? 'bg-slate-50/80 opacity-80' : ''}>
+                      <td>
+                        <p className="font-bold text-slate-900">{student.fullName}</p>
+                        <p className="text-xs text-slate-500">{student.username}</p>
+                      </td>
+                      <td className="font-mono text-xs font-bold text-[#01579B]">{student.credential}</td>
+                      <td>
+                        <span className="soft-badge">{student.shift}</span>
+                      </td>
+                      <td>
+                        {isDropped ? (
+                          <div className="space-y-0.5">
+                            <span className="inline-block rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-extrabold text-red-700">
+                              Baja · {student.dropDate || 'Sin fecha'}
+                            </span>
+                            {student.dropNotes && (
+                              <p className="max-w-[200px] text-[11px] text-slate-500" title={student.dropNotes}>
+                                {student.dropNotes}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="soft-badge success">Activo</span>
+                        )}
+                      </td>
+                      <td className="font-mono text-xs">{student.password}</td>
+                      <td>
+                        <div className="flex gap-1.5">
+                          <button className="mini-button" title="Editar datos" onClick={() => editStudent(student)}>
+                            <Pencil size={14} />
+                          </button>
+                          <button className="mini-button" title="Regenerar contraseña" onClick={() => regeneratePassword(student.id)}>
+                            <RefreshCw size={14} />
+                          </button>
+                          {isDropped ? (
+                            <button
+                              type="button"
+                              className="mini-button text-[#2E7D32]"
+                              title="Reactivar alumno"
+                              onClick={() => reactivateStudent(student)}
+                            >
+                              <Unlock size={14} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="mini-button text-[#E65100]"
+                              title="Dar de baja (conserva historial)"
+                              onClick={() => {
+                                setDropTarget(student);
+                                setDropDate(new Date().toISOString().slice(0, 10));
+                                setDropNotes(student.dropNotes || '');
+                              }}
+                            >
+                              <Lock size={14} />
+                            </button>
+                          )}
+                          <button className="mini-button danger" title="Eliminar permanentemente" onClick={() => deleteStudent(student.id)}>
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -1516,6 +1642,47 @@ function StudentsTab({ students, setStudents, onNotice }: { students: Student[];
           </button>
         </form>
       </SideDrawer>
+
+      <SideDrawer
+        open={Boolean(dropTarget)}
+        title="Dar de baja alumno"
+        subtitle={dropTarget ? `${dropTarget.fullName} · ${dropTarget.credential}` : ''}
+        icon={<Lock size={19} />}
+        onClose={() => setDropTarget(null)}
+      >
+        <form onSubmit={confirmDropStudent} className="space-y-4">
+          <div className="rounded-2xl border border-[#FBC02D]/40 bg-[#FFFBEB] p-3.5 text-xs text-[#92400E]">
+            El historial de exámenes y calificaciones se conservará intacto. El alumno ya no podrá iniciar sesión hasta que lo reactives.
+          </div>
+          <div>
+            <label className="field-label" htmlFor="drop-date">Fecha de baja</label>
+            <input
+              id="drop-date"
+              type="date"
+              required
+              className="field-input"
+              value={dropDate}
+              onChange={(e) => setDropDate(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="drop-notes">Motivo / Observaciones</label>
+            <textarea
+              id="drop-notes"
+              className="field-input min-h-28 resize-y"
+              value={dropNotes}
+              onChange={(e) => setDropNotes(e.target.value)}
+              placeholder="Ej. Baja temporal por motivos laborales, cambio de turno, etc."
+            />
+          </div>
+          <button type="submit" className="primary-button w-full">
+            <Save size={16} /> Confirmar baja
+          </button>
+          <button type="button" className="text-button w-full" onClick={() => setDropTarget(null)}>
+            Cancelar
+          </button>
+        </form>
+      </SideDrawer>
     </>
   );
 }
@@ -1558,14 +1725,14 @@ function ModulesTab({
       const updated = modules.map((module) =>
         module.id === editingId
           ? {
-              ...module,
-              name: form.name.trim(),
-              teacher: form.teacher.trim(),
-              description: form.description.trim(),
-              locked: form.locked,
-              allowRetake: !form.locked,
-              accessCode: form.accessCode.trim().toUpperCase(),
-            }
+            ...module,
+            name: form.name.trim(),
+            teacher: form.teacher.trim(),
+            description: form.description.trim(),
+            locked: form.locked,
+            allowRetake: !form.locked,
+            accessCode: form.accessCode.trim().toUpperCase(),
+          }
           : module
       );
       setModules(updated);
@@ -1681,11 +1848,10 @@ function ModulesTab({
                   <button
                     type="button"
                     onClick={() => toggleLock(module)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-                      module.locked
-                        ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                        : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
-                    }`}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${module.locked
+                      ? 'bg-red-100 text-red-700 hover:bg-red-200'
+                      : 'bg-[#4CAF50]/15 text-[#2E7D32] hover:bg-[#4CAF50]/25'
+                      }`}
                   >
                     {module.locked ? (
                       <>
@@ -2303,10 +2469,10 @@ function ResultView({
   const currentAnswers = isTeacher ? draftAnswers : grade.answers;
   const computedScore = answeredQuestions.length
     ? Math.round(
-        (answeredQuestions.reduce((total, question) => total + scoreQuestion(question, currentAnswers[question.id], currentAnswers), 0) /
-          answeredQuestions.length) *
-          100
-      )
+      (answeredQuestions.reduce((total, question) => total + scoreQuestion(question, currentAnswers[question.id], currentAnswers), 0) /
+        answeredQuestions.length) *
+      100
+    )
     : grade.score;
 
   const hasChanges = isTeacher && computedScore !== grade.score;
@@ -2406,15 +2572,13 @@ function ResultView({
               return (
                 <div
                   key={question.id}
-                  className={`rounded-2xl border p-4 ${
-                    correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'
-                  }`}
+                  className={`rounded-2xl border p-4 ${correct ? 'border-[#4CAF50]/40 bg-[#4CAF50]/5' : 'border-[#E65100]/30 bg-[#E65100]/5'
+                    }`}
                 >
                   <div className="flex items-start gap-3">
                     <span
-                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${
-                        correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'
-                      }`}
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${correct ? 'bg-[#4CAF50]' : 'bg-[#E65100]'
+                        }`}
                     >
                       {correct ? <Check size={14} /> : index + 1}
                     </span>
@@ -2425,9 +2589,8 @@ function ResultView({
                         </p>
                         <div className="flex flex-wrap items-center gap-2">
                           <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
-                              correct ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
-                            }`}
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${correct ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
+                              }`}
                           >
                             {correct ? 'Correcta' : 'Incorrecta'}
                             {isOverridden ? ' (Revisada por docente)' : ''}
@@ -2437,22 +2600,20 @@ function ResultView({
                               <button
                                 type="button"
                                 onClick={() => setManualStatus(question.id, true)}
-                                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                                  correct
-                                    ? 'bg-[#4CAF50] text-white'
-                                    : 'border border-[#4CAF50]/40 bg-white text-[#2E7D32] hover:bg-[#4CAF50]/10'
-                                }`}
+                                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${correct
+                                  ? 'bg-[#4CAF50] text-white'
+                                  : 'border border-[#4CAF50]/40 bg-white text-[#2E7D32] hover:bg-[#4CAF50]/10'
+                                  }`}
                               >
                                 Marcar correcta
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setManualStatus(question.id, false)}
-                                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                                  !correct
-                                    ? 'bg-[#E65100] text-white'
-                                    : 'border border-[#E65100]/40 bg-white text-[#E65100] hover:bg-[#E65100]/10'
-                                }`}
+                                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${!correct
+                                  ? 'bg-[#E65100] text-white'
+                                  : 'border border-[#E65100]/40 bg-white text-[#E65100] hover:bg-[#E65100]/10'
+                                  }`}
                               >
                                 Marcar incorrecta
                               </button>
