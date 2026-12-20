@@ -775,6 +775,7 @@ function App() {
               modules={modules}
               setModules={setModules}
               grades={grades}
+              setGrades={setGrades}
               staffUsers={staffUsers}
               setStaffUsers={setStaffUsers}
               refreshingGrades={refreshingData}
@@ -1102,6 +1103,8 @@ function StudentDashboard({
     }
   }
 
+  const myGrades = grades.filter((g) => g.studentId === student.id);
+
   return (
     <section className="space-y-6">
       <div className="rounded-3xl bg-slate-950 p-6 text-white shadow-card sm:p-8">
@@ -1126,8 +1129,10 @@ function StudentDashboard({
                 ¡Calificación actualizada por tu docente!
               </p>
               <p className="mt-1 text-sm font-bold text-slate-800">
-                Tu examen de <span className="text-[#01579B]">{g.moduleName}</span> fue revisado manualmente. Tu nueva calificación es{' '}
-                <span className="rounded-md bg-[#4CAF50]/20 px-2 py-0.5 text-[#2E7D32]">{g.score}/100</span>.
+                Tu calificación de <span className="text-[#01579B]">{g.moduleName}</span> fue actualizada. Tu calificación final es{' '}
+                <span className="rounded-md bg-[#4CAF50]/20 px-2 py-0.5 text-[#2E7D32]">
+                  {g.answers.__manual_entry === 'true' ? g.answers.__final : `${g.score}/100`}
+                </span>.
               </p>
             </div>
             <button
@@ -1139,6 +1144,56 @@ function StudentDashboard({
             </button>
           </div>
         ))}
+
+      {myGrades.length > 0 && (
+        <div className="panel-card">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <p className="eyebrow">Boleta académica</p>
+              <h2 className="section-subtitle">Mis Calificaciones</h2>
+            </div>
+            <span className="count-pill">{myGrades.length}</span>
+          </div>
+
+          <div className="responsive-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Módulo</th>
+                  <th className="text-center">Teórico</th>
+                  <th className="text-center">Práctico</th>
+                  <th className="text-center">Final</th>
+                </tr>
+              </thead>
+              <tbody>
+                {myGrades.map((g) => {
+                  const isManual = g.answers.__manual_entry === 'true';
+                  const teorico = isManual ? g.answers.__teorico : `${g.score}/100`;
+                  const practico = isManual ? g.answers.__practico : '—';
+                  const finalVal = isManual ? g.answers.__final : `${g.score}/100`;
+
+                  return (
+                    <tr key={`boleta-${g.id}`}>
+                      <td className="font-bold text-slate-900">{g.moduleName}</td>
+                      <td className="text-center font-semibold text-slate-700">{teorico}</td>
+                      <td className="text-center font-semibold text-slate-700">{practico}</td>
+                      <td className="text-center">
+                        <span
+                          className={`inline-block rounded-lg px-2.5 py-1 text-sm font-extrabold ${
+                            g.score >= 60 ? 'bg-[#4CAF50]/15 text-[#2E7D32]' : 'bg-[#E65100]/15 text-[#E65100]'
+                          }`}
+                        >
+                          {finalVal}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
@@ -1222,7 +1277,6 @@ function StudentDashboard({
                             className="secondary-button px-3 py-1.5 text-xs"
                           >
                             <Eye size={14} /> Ver comprobante ({usedViews}/{MAX_RESULT_VIEWS})
-                            {/* <Eye size={14} /> Ver comprobante ({remainingViews}/{MAX_RESULT_VIEWS}) */}
                           </button>
                         ) : (
                           <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-500">
@@ -1273,6 +1327,7 @@ function TeacherWorkspace({
   modules,
   setModules,
   grades,
+  setGrades,
   staffUsers,
   setStaffUsers,
   refreshingGrades,
@@ -1288,6 +1343,7 @@ function TeacherWorkspace({
   modules: Module[];
   setModules: React.Dispatch<React.SetStateAction<Module[]>>;
   grades: Grade[];
+  setGrades: React.Dispatch<React.SetStateAction<Grade[]>>;
   staffUsers: StaffUser[];
   setStaffUsers: React.Dispatch<React.SetStateAction<StaffUser[]>>;
   refreshingGrades: boolean;
@@ -1327,10 +1383,12 @@ function TeacherWorkspace({
         <GradesTab
           modules={modules}
           grades={grades}
+          setGrades={setGrades}
           students={students}
           refreshing={refreshingGrades}
           onRefresh={onRefreshGrades}
           onViewExam={onViewExam}
+          onNotice={onNotice}
         />
       )}
       {activeTab === 'staff' && p.canManageStaff && <StaffTab currentAdminId={admin.id} staffUsers={staffUsers} setStaffUsers={setStaffUsers} onNotice={onNotice} />}
@@ -2187,20 +2245,79 @@ function QuestionsTab({ modules, setModules, onNotice }: { modules: Module[]; se
 function GradesTab({
   modules,
   grades,
+  setGrades,
   students,
   refreshing,
   onRefresh,
   onViewExam,
+  onNotice,
 }: {
   modules: Module[];
   grades: Grade[];
+  setGrades: React.Dispatch<React.SetStateAction<Grade[]>>;
   students: Student[];
   refreshing: boolean;
   onRefresh: () => void;
   onViewExam: (gradeId: string) => void;
+  onNotice: (message: string) => void;
 }) {
   const [moduleFilter, setModuleFilter] = useState('all');
   const [shiftFilter, setShiftFilter] = useState('all');
+  const [manualOpen, setManualOpen] = useState(false);
+  const [mStudentId, setMStudentId] = useState('');
+  const [mModuleName, setMModuleName] = useState('');
+  const [mTeorico, setMTeorico] = useState('');
+  const [mPractico, setMPractico] = useState('');
+  const [mFinal, setMFinal] = useState('');
+
+  async function saveManualGrade(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const student = students.find((s) => s.id === mStudentId);
+    if (!student || !mModuleName.trim() || !mFinal.trim()) {
+      onNotice('Selecciona un alumno, escribe el módulo y la calificación final.');
+      return;
+    }
+
+    const numericFinal = Number(mFinal);
+    if (Number.isNaN(numericFinal) || numericFinal < 0 || numericFinal > 100) {
+      onNotice('Ingresa una calificación final válida (0–10 o 0–100).');
+      return;
+    }
+
+    const scoreForStatus = numericFinal <= 10 ? Math.round(numericFinal * 10) : Math.round(numericFinal);
+
+    const grade: Grade = {
+      id: uid('grade-manual'),
+      studentId: student.id,
+      studentName: student.fullName,
+      credential: student.credential,
+      moduleId: `manual-${normalize(mModuleName).replace(/[^a-z0-9]/g, '-')}`,
+      moduleName: mModuleName.trim(),
+      score: scoreForStatus,
+      answers: {
+        __manual_entry: 'true',
+        __teorico: mTeorico.trim() || '—',
+        __practico: mPractico.trim() || '—',
+        __final: mFinal.trim(),
+        __teacher_reviewed: new Date().toISOString(),
+        __student_notified: 'false',
+      },
+      submittedAt: new Date().toISOString(),
+    };
+
+    setGrades((current) => [grade, ...current]);
+    if (supabase) {
+      await supabase.from('cic_grades').upsert(toDbGrade(grade));
+    }
+
+    setManualOpen(false);
+    setMStudentId('');
+    setMModuleName('');
+    setMTeorico('');
+    setMPractico('');
+    setMFinal('');
+    onNotice(`Boleta guardada: ${student.fullName} — ${grade.moduleName} (Final: ${grade.answers.__final}).`);
+  }
 
   const filtered = grades.filter((grade) => {
     const matchesModule = moduleFilter === 'all' || grade.moduleId === moduleFilter;
@@ -2210,108 +2327,204 @@ function GradesTab({
   });
 
   return (
-    <div className="panel-card">
-      <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <div>
-            <p className="eyebrow">Seguimiento académico</p>
-            <h2 className="section-subtitle">Resultados de exámenes</h2>
+    <>
+      <div className="panel-card">
+        <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <div>
+              <p className="eyebrow">Seguimiento académico</p>
+              <h2 className="section-subtitle">Resultados y boletas</h2>
+            </div>
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={refreshing}
+              className="secondary-button px-4 py-2.5 text-xs"
+            >
+              <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
+              {refreshing ? 'Recargando...' : 'Recargar'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setManualOpen(true)}
+              className="primary-button px-4 py-2.5 text-xs"
+            >
+              <Plus size={15} /> Registrar boleta manual
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={refreshing}
-            className="primary-button px-4 py-2.5 text-xs"
-            title="Consultar calificaciones recientes en la base de datos"
-          >
-            <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
-            {refreshing ? 'Recargando...' : 'Recargar resultados'}
-          </button>
+
+          <div className="grid w-full gap-3 sm:grid-cols-2 lg:max-w-xl">
+            <div>
+              <label className="field-label" htmlFor="shift-filter">Filtrar por grupo / turno</label>
+              <select id="shift-filter" className="field-input" value={shiftFilter} onChange={(event) => setShiftFilter(event.target.value)}>
+                <option value="all">Todos los grupos</option>
+                {SHIFTS.map((shift) => (
+                  <option key={shift} value={shift}>
+                    {shift}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="field-label" htmlFor="grade-filter">Filtrar por módulo</label>
+              <select id="grade-filter" className="field-input" value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}>
+                <option value="all">Todos los módulos</option>
+                {modules.map((module) => (
+                  <option key={module.id} value={module.id}>
+                    {module.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
 
-        <div className="grid w-full gap-3 sm:grid-cols-2 lg:max-w-xl">
-          <div>
-            <label className="field-label" htmlFor="shift-filter">Filtrar por grupo / turno</label>
-            <select id="shift-filter" className="field-input" value={shiftFilter} onChange={(event) => setShiftFilter(event.target.value)}>
-              <option value="all">Todos los grupos</option>
-              {SHIFTS.map((shift) => (
-                <option key={shift} value={shift}>
-                  {shift}
-                </option>
-              ))}
-            </select>
+        {filtered.length === 0 ? (
+          <EmptyState icon={<ClipboardCheck size={25} />} title="Sin calificaciones" description="No hay resultados registrados para los filtros seleccionados." />
+        ) : (
+          <div className="responsive-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Alumno</th>
+                  <th>Grupo / Turno</th>
+                  <th>Módulo</th>
+                  <th>Calificación</th>
+                  <th>Fecha</th>
+                  <th>Estado</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((grade) => {
+                  const student = students.find((s) => s.id === grade.studentId);
+                  const isManual = grade.answers.__manual_entry === 'true';
+                  return (
+                    <tr key={grade.id}>
+                      <td>
+                        <p className="font-bold text-slate-900">{grade.studentName}</p>
+                        <p className="font-mono text-xs text-slate-500">{grade.credential}</p>
+                      </td>
+                      <td>
+                        <span className="soft-badge">{student?.shift || 'Sin grupo'}</span>
+                      </td>
+                      <td className="max-w-xs text-sm">{grade.moduleName}</td>
+                      <td>
+                        {isManual ? (
+                          <div className="text-xs leading-relaxed">
+                            <span className="text-slate-500">T:</span> <b>{grade.answers.__teorico}</b> ·{' '}
+                            <span className="text-slate-500">P:</span> <b>{grade.answers.__practico}</b> ·{' '}
+                            <span className={`font-extrabold ${grade.score >= 60 ? 'text-[#2E7D32]' : 'text-[#E65100]'}`}>
+                              F: {grade.answers.__final}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className={`text-lg font-extrabold ${grade.score >= 60 ? 'text-[#2E7D32]' : 'text-[#E65100]'}`}>
+                            {grade.score}
+                            <span className="text-xs text-slate-400">/100</span>
+                          </span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap text-xs text-slate-500">{new Date(grade.submittedAt).toLocaleDateString('es-MX')}</td>
+                      <td>
+                        <span className={`soft-badge ${grade.score >= 60 ? 'success' : 'warning'}`}>{grade.score >= 60 ? 'Aprobado' : 'Reforzar'}</span>
+                      </td>
+                      <td>
+                        {isManual ? (
+                          <span className="soft-badge">Boleta manual</span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onViewExam(grade.id)}
+                            className="secondary-button px-3 py-1.5 text-xs"
+                          >
+                            <Eye size={14} /> Ver examen
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-          <div>
-            <label className="field-label" htmlFor="grade-filter">Filtrar por módulo</label>
-            <select id="grade-filter" className="field-input" value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}>
-              <option value="all">Todos los módulos</option>
-              {modules.map((module) => (
-                <option key={module.id} value={module.id}>
-                  {module.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+        )}
       </div>
 
-      {filtered.length === 0 ? (
-        <EmptyState icon={<ClipboardCheck size={25} />} title="Sin calificaciones" description="No hay resultados registrados para los filtros seleccionados." />
-      ) : (
-        <div className="responsive-table">
-          <table>
-            <thead>
-              <tr>
-                <th>Alumno</th>
-                <th>Grupo / Turno</th>
-                <th>Módulo</th>
-                <th>Calificación</th>
-                <th>Fecha</th>
-                <th>Estado</th>
-                <th>Revisión</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((grade) => {
-                const student = students.find((s) => s.id === grade.studentId);
-                return (
-                  <tr key={grade.id}>
-                    <td>
-                      <p className="font-bold text-slate-900">{grade.studentName}</p>
-                      <p className="font-mono text-xs text-slate-500">{grade.credential}</p>
-                    </td>
-                    <td>
-                      <span className="soft-badge">{student?.shift || 'Sin grupo'}</span>
-                    </td>
-                    <td className="max-w-xs text-sm">{grade.moduleName}</td>
-                    <td>
-                      <span className={`text-lg font-extrabold ${grade.score >= 60 ? 'text-[#2E7D32]' : 'text-[#E65100]'}`}>
-                        {grade.score}
-                        <span className="text-xs text-slate-400">/100</span>
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap text-xs text-slate-500">{new Date(grade.submittedAt).toLocaleDateString('es-MX')}</td>
-                    <td>
-                      <span className={`soft-badge ${grade.score >= 60 ? 'success' : 'warning'}`}>{grade.score >= 60 ? 'Aprobado' : 'Reforzar'}</span>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        onClick={() => onViewExam(grade.id)}
-                        className="secondary-button px-3 py-1.5 text-xs"
-                        title="Revisar respuestas del alumno"
-                      >
-                        <Eye size={14} /> Ver examen
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+      <SideDrawer
+        open={manualOpen}
+        title="Registrar boleta manual"
+        subtitle="Captura Teórico, Práctico y Final según tu criterio."
+        icon={<ClipboardCheck size={19} />}
+        onClose={() => setManualOpen(false)}
+      >
+        <form onSubmit={saveManualGrade} className="space-y-4">
+          <div>
+            <label className="field-label" htmlFor="manual-student">Alumno</label>
+            <select
+              id="manual-student"
+              className="field-input"
+              value={mStudentId}
+              onChange={(e) => setMStudentId(e.target.value)}
+            >
+              <option value="">Selecciona un alumno</option>
+              {students
+                .filter((s) => s.status !== 'baja')
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.fullName} ({s.credential})
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div>
+            <label className="field-label" htmlFor="manual-module">Módulo</label>
+            <input
+              id="manual-module"
+              className="field-input"
+              value={mModuleName}
+              onChange={(e) => setMModuleName(e.target.value)}
+              placeholder="Ej. Mantenimiento, Internet, Excel..."
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="field-label" htmlFor="manual-teorico">Teórico</label>
+              <input
+                id="manual-teorico"
+                className="field-input text-center"
+                value={mTeorico}
+                onChange={(e) => setMTeorico(e.target.value)}
+                placeholder="8.5"
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="manual-practico">Práctico</label>
+              <input
+                id="manual-practico"
+                className="field-input text-center"
+                value={mPractico}
+                onChange={(e) => setMPractico(e.target.value)}
+                placeholder="9.0"
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="manual-final">Final *</label>
+              <input
+                id="manual-final"
+                className="field-input text-center font-extrabold"
+                value={mFinal}
+                onChange={(e) => setMFinal(e.target.value)}
+                placeholder="9.0"
+              />
+            </div>
+          </div>
+          <button type="submit" className="primary-button w-full">
+            <Save size={16} /> Guardar boleta
+          </button>
+        </form>
+      </SideDrawer>
+    </>
   );
 }
 
